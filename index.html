@@ -2545,7 +2545,7 @@
             'inv.barcode_change': 'Change', 'inv.barcode_change_title': 'Change the main code',
             'inv.barcode_change_confirm': 'Change the main code "{code}"?\n\nThis style has {sizes} sizes and {stock} pcs in stock.\n• Labels already printed show the old code as text (their QR codes keep working).\n• Scanning the garment\'s own tag will find this style only under the new code.\n• Size SKUs do not change.\n\nOnly continue if the current code is wrong.',
             'inv.delisted_code_prefix': 'This code belongs to the removed style','inv.restore_style': 'Restore style', 'toast.style_restored': 'Style restored — add the new stock.', 'toast.barcode_taken': 'This barcode is already in use by another style.', 'inv.barcode_clash_active': 'This code is already used by the style', 'inv.open_style': 'Open style', 'toast.style_open_failed': 'Could not open that style — reload the page and try again.', 'inv.barcode_clash_revert': 'Restore previous code', 'inv.draft_save_confirm': 'This style has unsaved sizes. Save them before leaving?', 'inv.draft_discard_confirm': 'Leave without saving? The unsaved sizes will be lost.', 'toast.price_required': 'Enter a price for every new size — it cannot be €0.',
-            'inv.delist_blocked_prefix': 'Can’t delete — there are still', 'inv.delist_blocked_suffix': 'units (on display, in storage or incoming). Write them off or move them first.', 'inv.delist_blocked_server': 'Can’t delete — there is still stock, or an open transfer / pickup reservation. Write off or move the stock first.',
+            'inv.delist_force_prefix': 'There are still', 'inv.delist_force_units': 'units on display, in storage or incoming', 'inv.delist_force_transfers': 'open transfer(s)', 'inv.delist_force_note': 'Deleting hides this (and that stock) from the till and the catalogue. It can be restored later. Delete anyway?', 'inv.delist_blocked_prefix': 'Can’t delete — there are still', 'inv.delist_blocked_suffix': 'units (on display, in storage or incoming). Write them off or move them first.', 'inv.delist_blocked_server': 'Can’t delete — there is still stock, or an open transfer / pickup reservation. Write off or move the stock first.',
             'inv.product_name': 'Product Name', 'inv.category': 'Category',
             'inv.size_range': 'Size Range', 'inv.size_range_hint': '(printed on labels, e.g. "XS-XL")',
             'inv.composition': 'Composition', 'inv.composition_hint': '(optional, printed on labels — up to 8 items, e.g. "65% Cotton, 35% Polyester")',
@@ -2951,7 +2951,7 @@
             'inv.barcode_change': 'Keisti', 'inv.barcode_change_title': 'Keisti pagrindinį kodą',
             'inv.barcode_change_confirm': 'Keisti pagrindinį kodą „{code}“?\n\nŠis modelis turi {sizes} dydž. ir {stock} vnt. likutyje.\n• Jau atspausdintose etiketėse liks senas kodas (tekstas); jų QR kodai veiks toliau.\n• Skenuojant gamintojo etiketę, modelis bus randamas tik pagal naują kodą.\n• Dydžių SKU nesikeis.\n\nTęskite tik jei dabartinis kodas klaidingas.',
             'inv.delisted_code_prefix': 'Šis kodas priklauso išimtam modeliui','inv.restore_style': 'Atkurti modelį', 'toast.style_restored': 'Modelis atkurtas — pridėkite naujas prekes.', 'toast.barcode_taken': 'Šis brūkšninis kodas jau naudojamas kitam modeliui.', 'inv.barcode_clash_active': 'Šį kodą jau naudoja modelis', 'inv.open_style': 'Atidaryti modelį', 'toast.style_open_failed': 'Modelio atidaryti nepavyko — perkraukite puslapį ir bandykite dar kartą.', 'inv.barcode_clash_revert': 'Grąžinti ankstesnį kodą', 'inv.draft_save_confirm': 'Šiame modelyje yra neišsaugotų dydžių. Išsaugoti prieš išeinant?', 'inv.draft_discard_confirm': 'Išeiti neišsaugojus? Neišsaugoti dydžiai bus prarasti.', 'toast.price_required': 'Įveskite kiekvieno naujo dydžio kainą — ji negali būti 0 €.',
-            'inv.delist_blocked_prefix': 'Negalima ištrinti — dar yra', 'inv.delist_blocked_suffix': 'vnt. (vitrinoje, sandėlyje arba atvyksta). Pirmiausia nurašykite arba perkelkite juos.', 'inv.delist_blocked_server': 'Negalima ištrinti — dar yra prekių arba neužbaigtas pervežimas / rezervacija. Pirmiausia nurašykite arba perkelkite prekes.',
+            'inv.delist_force_prefix': 'Dar yra', 'inv.delist_force_units': 'vnt. (vitrinoje, sandėlyje arba atvyksta)', 'inv.delist_force_transfers': 'neužbaigtų pervežimų', 'inv.delist_force_note': 'Ištrynus jis (ir ši atsarga) bus paslėptas kasoje ir kataloge. Vėliau galima atkurti. Vis tiek ištrinti?', 'inv.delist_blocked_prefix': 'Negalima ištrinti — dar yra', 'inv.delist_blocked_suffix': 'vnt. (vitrinoje, sandėlyje arba atvyksta). Pirmiausia nurašykite arba perkelkite juos.', 'inv.delist_blocked_server': 'Negalima ištrinti — dar yra prekių arba neužbaigtas pervežimas / rezervacija. Pirmiausia nurašykite arba perkelkite prekes.',
             'inv.product_name': 'Prekės pavadinimas', 'inv.category': 'Kategorija',
             'inv.size_range': 'Dydžių intervalas', 'inv.size_range_hint': '(spausdinama etiketėse, pvz. „XS-XL“)',
             'inv.composition': 'Sudėtis', 'inv.composition_hint': '(neprivaloma, spausdinama etiketėse — iki 8 punktų, pvz. „65% medvilnė, 35% poliesteris“)',
@@ -9797,25 +9797,43 @@
     // triggered manually here instead). Sales history / order_items FKs stay
     // intact; the size just stops being sellable and disappears from POS.
     // Re-saving the same size later (Save Style) already un-delists it.
-    // Blocked while units remain (display, storage or incoming): delisting would
-    // hide that stock. rpc_delist_* enforce the same rule (STOCK_REMAINING) and
-    // also catch store-to-store transfers / pickups the client can't see.
+    // While units remain (display, storage or incoming) delisting hides that stock,
+    // so the server (rpc_delist_*) refuses with STOCK_REMAINING unless p_force is
+    // sent. A manager may still delete such a size/style: after the normal confirm
+    // a second, stronger one states what is still there (confirmDelistWithStock),
+    // then the call is made with p_force. The server also counts open transfers /
+    // pickups the client can't see; that refusal turns into the same extra confirm.
+    // Stock rows are left as they are, so restoring the style/size brings them back.
     function variantOpenUnits(v) {
         const onHand = Object.values(v.stockByLocation || {}).reduce((sum, loc) => sum + Math.max(loc.quantity || 0, 0) + Math.max(loc.storage || 0, 0), 0);
         const incoming = STORES.reduce((sum, s) => sum + (INCOMING_SUMMARY[`${v.id}:${s.id}`] || 0), 0);
         return onHand + incoming;
     }
 
-    function delistBlockedToast(units) {
-        toast(units > 0 ? `${t('inv.delist_blocked_prefix')} ${units} ${t('inv.delist_blocked_suffix')}` : t('inv.delist_blocked_server'), 'warn');
+    function confirmDelistWithStock(label, units, openTransfers) {
+        const parts = [];
+        if (units > 0) parts.push(`${units} ${t('inv.delist_force_units')}`);
+        if (openTransfers > 0) parts.push(`${openTransfers} ${t('inv.delist_force_transfers')}`);
+        return confirm(`${label}\n\n${t('inv.delist_force_prefix')} ${parts.join(' + ')}.\n${t('inv.delist_force_note')}`);
+    }
+
+    function parseStockRemaining(message) {
+        const m = /^STOCK_REMAINING: (\d+) units on hand, (\d+) open transfers/.exec(message || '');
+        return m ? { units: Number(m[1]), transfers: Number(m[2]) } : null;
+    }
+
+    // p_force is only sent when true, so an ordinary delete works whether or not the
+    // p_force migration (20261112210000) is live yet.
+    function delistRpcArgs(idKey, id, force) {
+        return force ? { [idKey]: id, p_force: true } : { [idKey]: id };
     }
 
     function confirmDelistVariant(variantId, label) {
         const v = products.flatMap(p => p.variants).find(x => x.id === variantId);
         const units = v ? variantOpenUnits(v) : 0;
-        if (units > 0) { delistBlockedToast(units); return; }
         if (!confirm(`${t('inv.delist_confirm_zero_prefix')} ${label}?`)) return;
-        delistVariant(variantId);
+        if (units > 0 && !confirmDelistWithStock(label, units, 0)) return;
+        delistVariant(variantId, units > 0, label);
     }
 
     // Trash on a saved colour block: delist every saved size in it (rpc_delist_variant,
@@ -9840,9 +9858,13 @@
         if (editingProductId) loadProductForEdit(editingProductId);
     }
 
-    async function delistVariant(variantId) {
-        const { error } = await sb.rpc('rpc_delist_variant', { p_variant_id: variantId });
-        if (error) { error.message.startsWith('STOCK_REMAINING') ? delistBlockedToast(0) : toast(error.message, 'error'); return; }
+    async function delistVariant(variantId, force = false, label = '') {
+        const { error } = await sb.rpc('rpc_delist_variant', delistRpcArgs('p_variant_id', variantId, force));
+        if (error) {
+            const sr = !force && error.message.startsWith('STOCK_REMAINING') ? parseStockRemaining(error.message) : null;
+            if (sr) { if (confirmDelistWithStock(label, sr.units, sr.transfers)) delistVariant(variantId, true, label); return; }
+            toast(error.message, 'error'); return;
+        }
         toast(t('toast.variant_delisted'), 'success');
         await loadInventory();
         if (editingProductId) loadProductForEdit(editingProductId);
@@ -9890,17 +9912,21 @@
         const p = products.find(x => x.id === editingProductId);
         const name = p ? p.name : document.getElementById('new_name').value;
         const units = p ? p.variants.reduce((sum, v) => sum + variantOpenUnits(v), 0) : 0;
-        if (units > 0) { delistBlockedToast(units); return; }
         if (!confirm(`${t('inv.delete_style_confirm_zero_prefix')} "${name}"${t('inv.delete_style_confirm_zero_suffix')}`)) return;
-        deleteStyle(editingProductId);
+        if (units > 0 && !confirmDelistWithStock(`"${name}"`, units, 0)) return;
+        deleteStyle(editingProductId, units > 0, name);
     }
 
-    async function deleteStyle(productId) {
+    async function deleteStyle(productId, force = false, name = '') {
         const btn = document.getElementById('styleEditDeleteBtn');
         btn.disabled = true;
-        const { error } = await sb.rpc('rpc_delist_product', { p_product_id: productId });
+        const { error } = await sb.rpc('rpc_delist_product', delistRpcArgs('p_product_id', productId, force));
         btn.disabled = false;
-        if (error) { error.message.startsWith('STOCK_REMAINING') ? delistBlockedToast(0) : toast(error.message, 'error'); return; }
+        if (error) {
+            const sr = !force && error.message.startsWith('STOCK_REMAINING') ? parseStockRemaining(error.message) : null;
+            if (sr) { if (confirmDelistWithStock(`"${name}"`, sr.units, sr.transfers)) deleteStyle(productId, true, name); return; }
+            toast(error.message, 'error'); return;
+        }
         toast(t('toast.style_deleted'), 'success');
         delete pendingStock[productId]; // a removed style has nothing left to stage on
         editingProductId = null;
