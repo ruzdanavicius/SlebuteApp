@@ -1155,7 +1155,9 @@
                 <span class="nav-badge hidden" id="offlineBadge">0</span>
             </div>
             <div class="nav-btn" id="navOverridePin" style="display:none" onclick="openSetOverridePinModal()" data-i18n-title="setpin.title" title="My PIN"><i class="fas fa-key"></i></div>
-            <div class="nav-btn" id="navDevices" onclick="openDevicesModal()" data-i18n-title="dev.title" title="Devices">
+            <!-- Hidden by default; updateDeviceBadge() shows it to managers/admins
+                 always, and to cashiers only while this device is still unpaired. -->
+            <div class="nav-btn hidden" id="navDevices" onclick="openDevicesModal()" data-i18n-title="dev.title" title="Devices">
                 <i class="fas fa-tablet-screen-button"></i>
                 <span class="nav-badge hidden" id="deviceNavBadge">!</span>
             </div>
@@ -3796,6 +3798,7 @@
         document.getElementById('navCatalog').style.display = PROFILE.role === 'admin' ? 'flex' : 'none'; // admin only for now
         updateCachedLoginBanner();
         initWeatherWidget(); // fire-and-forget, never blocks app boot
+        updateDeviceBadge(); // managers/admins see the Devices button at once; cashiers wait for the check-in
         deviceCheckIn();     // fire-and-forget, observe-only (see DEVICES section)
 
         await loadStores();
@@ -5511,6 +5514,12 @@
         } catch (e) { /* silent */ }
     }
     function updateDeviceBadge() {
+        // Cashiers only ever need this menu once, to name a new device. Show it
+        // only while the server says this device is unpaired; once paired (or
+        // if the status is unknown, e.g. offline) it stays out of their way.
+        // Managers/admins always keep it — they create the pairing codes.
+        const nav = document.getElementById('navDevices');
+        if (nav) nav.classList.toggle('hidden', !(isManagerOrAdmin() || (DEVICE_STATE && !DEVICE_STATE.paired)));
         const b = document.getElementById('deviceNavBadge');
         if (!b) return;
         const unnamedMine = isManagerOrAdmin() && DEVICE_STATE && !DEVICE_STATE.paired;
@@ -5574,6 +5583,7 @@
             await deviceCheckIn();
             renderDeviceThisDevice();
             if (isManagerOrAdmin()) loadDevicesList();
+            else closeModal('devicesModal'); // cashier: job done, the button is now hidden too
         } catch (e) { msg.textContent = t('dev.err_generic'); }
     }
     async function createDeviceCode() {
