@@ -936,6 +936,12 @@
         .scan-item-info .si-sub { font-size:0.72rem; color: var(--text-secondary); }
         .scan-item-progress { font-weight:700; font-size:0.95rem; white-space:nowrap; }
         .scan-item-progress.done { color: var(--success-color); }
+        .scan-item-info .si-code { font-weight:800; font-size:0.9rem; letter-spacing:0.02em; margin-right:6px; }
+        .scan-item-row.stuck { border-color: rgba(176,96,40,0.35); }
+        .scan-missing-btn { flex-shrink:0; border:1px solid var(--danger-color); color: var(--danger-color); background:transparent; border-radius:8px; padding:5px 10px; font-size:0.75rem; font-weight:700; cursor:pointer; }
+        .scan-missing-btn:hover { background: var(--danger-color); color:#fff; }
+        .scan-summary { font-size:0.8rem; font-weight:700; margin:0 0 8px; color: var(--text-secondary); }
+        .missing-log-table td, .missing-log-table th { white-space: nowrap; }
 
         .req-options { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 20px; }
         .req-card { background: var(--card-bg-raised); border: 1px solid rgba(36,22,30,0.08); padding: 20px; border-radius: 14px; cursor: pointer; text-align: center; transition: 0.2s; }
@@ -1415,6 +1421,7 @@
                     <div class="req-tab active" data-tab="incoming" onclick="switchReqTab('incoming')"><span data-i18n="req.incoming">Incoming</span> <span class="count" id="countIncoming">0</span></div>
                     <div class="req-tab" data-tab="transit" onclick="switchReqTab('transit')"><span data-i18n="req.in_transit">In-Transit</span> <span class="count" id="countTransit">0</span></div>
                     <div class="req-tab" data-tab="completed" onclick="switchReqTab('completed')"><span data-i18n="req.completed_today">Completed Today</span> <span class="count" id="countCompleted">0</span></div>
+                    <div class="req-tab" data-tab="missing" onclick="switchReqTab('missing')"><span data-i18n="req.missing_tab">Missing items</span></div>
                 </div>
                 <div id="reqListContainer" class="req-list"></div>
             </div>
@@ -2429,7 +2436,7 @@
             'reqmodal.transfer_title': 'Request Transfer', 'reqmodal.transfer_desc': 'Bring items to my current location.',
             'pickup.title': 'Complete Pickup', 'pickup.how_paid': 'How did the client pay?', 'pickup.confirm': 'Confirm & Complete',
             'scantransfer.out_title': 'Scan Out Items', 'scantransfer.in_title': 'Scan In Items',
-            'scantransfer.hint': "Scan each item's barcode to confirm.", 'receive.partial_btn': 'Submit what was scanned (some items missing)', 'receive.partial_confirm': 'Receive only the scanned items? Missing items stay on a separate open transfer (receive it when they arrive, or cancel it):', 'receive.partial_done': 'Received. Missing items moved to', 'receive.partial_none': 'Scan at least one item first.', 'scantransfer.confirm': 'Confirm',
+            'scantransfer.hint': "Scan each item's barcode to confirm.", 'receive.partial_btn': 'Submit what was scanned (some items missing)', 'receive.missing_btn': 'Not here', 'receive.missing_confirm': 'Mark as NOT ARRIVED and remove from this transfer?', 'receive.missing_done': 'Marked as not arrived', 'receive.summary': 'Scanned', 'req.missing_tab': 'Missing items', 'req.missing_none': 'No items reported missing in the last 60 days.', 'req.missing_col_when': 'When', 'req.missing_col_by': 'Reported by', 'receive.partial_confirm': 'Receive only the scanned items? Missing items stay on a separate open transfer (receive it when they arrive, or cancel it):', 'receive.partial_done': 'Received. Missing items moved to', 'receive.partial_none': 'Scan at least one item first.', 'scantransfer.confirm': 'Confirm',
             'scantransfer.manual': 'Scanner not working? Confirm manually instead.',
             'returns.title': 'Scan Returns', 'returns.hint_prefix': 'Scan each returned item — stock updates at',
             'returns.hint_suffix': 'once confirmed.', 'returns.scan_hint': 'Scan a receipt, type an order number, or scan an item to begin.',
@@ -2835,7 +2842,7 @@
             'reqmodal.transfer_title': 'Užsakyti perkėlimą', 'reqmodal.transfer_desc': 'Atvežti prekes į mano dabartinę vietą.',
             'pickup.title': 'Užbaigti atsiėmimą', 'pickup.how_paid': 'Kaip klientas atsiskaitė?', 'pickup.confirm': 'Patvirtinti ir užbaigti',
             'scantransfer.out_title': 'Nuskaityti išsiunčiamas prekes', 'scantransfer.in_title': 'Nuskaityti gaunamas prekes',
-            'scantransfer.hint': 'Nuskaitykite kiekvienos prekės brūkšninį kodą patvirtinimui.', 'receive.partial_btn': 'Pateikti nuskenuotas (dalies prekių nėra)', 'receive.partial_confirm': 'Priimti tik nuskenuotas prekes? Trūkstamos liks atskirame atvirame pervežime (priimkite, kai atvyks, arba atšaukite):', 'receive.partial_done': 'Priimta. Trūkstamos prekės perkeltos į', 'receive.partial_none': 'Pirmiausia nuskenuokite bent vieną prekę.', 'scantransfer.confirm': 'Patvirtinti',
+            'scantransfer.hint': 'Nuskaitykite kiekvienos prekės brūkšninį kodą patvirtinimui.', 'receive.partial_btn': 'Pateikti nuskenuotas (dalies prekių nėra)', 'receive.missing_btn': 'Nėra', 'receive.missing_confirm': 'Pažymėti kaip NEATVYKUSIĄ ir išimti iš šio pervežimo?', 'receive.missing_done': 'Pažymėta kaip neatvykusi', 'receive.summary': 'Nuskenuota', 'req.missing_tab': 'Trūkstamos prekės', 'req.missing_none': 'Per 60 dienų trūkstamų prekių nepažymėta.', 'req.missing_col_when': 'Kada', 'req.missing_col_by': 'Pažymėjo', 'receive.partial_confirm': 'Priimti tik nuskenuotas prekes? Trūkstamos liks atskirame atvirame pervežime (priimkite, kai atvyks, arba atšaukite):', 'receive.partial_done': 'Priimta. Trūkstamos prekės perkeltos į', 'receive.partial_none': 'Pirmiausia nuskenuokite bent vieną prekę.', 'scantransfer.confirm': 'Patvirtinti',
             'scantransfer.manual': 'Skeneris neveikia? Patvirtinkite rankiniu būdu.',
             'returns.title': 'Nuskaityti grąžinimus', 'returns.hint_prefix': 'Nuskaitykite kiekvieną grąžinamą prekę — kiekis atnaujinamas',
             'returns.hint_suffix': 'patvirtinus.', 'returns.scan_hint': 'Nuskaitykite kvitą, įveskite užsakymo numerį arba nuskaitykite prekę, kad pradėtumėte.',
@@ -10213,6 +10220,7 @@
         document.getElementById('countTransit').innerText = transit.length;
         document.getElementById('countCompleted').innerText = completed.length;
 
+        if (currentReqTab === 'missing') { renderMissingLog(); return; }
         const list = currentReqTab === 'incoming' ? incoming : currentReqTab === 'transit' ? transit : completed;
         const cont = document.getElementById('reqListContainer');
         if (!list.length) { cont.innerHTML = `<div class="empty-state"><i class="fas fa-inbox"></i>${t('req.nothing_here')}</div>`; return; }
@@ -10222,7 +10230,7 @@
             const items = r.stock_request_items || [];
             const first = items[0]?.product_variants;
             const img = first?.product_colors?.products?.image_url || '';
-            const itemsLabel = items.map(it => `${it.quantity}x ${it.product_variants?.product_colors?.products?.name || ''} (${it.product_variants?.size || ''})`).join(', ');
+            const itemsLabel = items.map(it => { const pr = it.product_variants?.product_colors?.products || {}; return `${it.quantity}x ${pr.base_barcode ? pr.base_barcode + ' ' : ''}${pr.name || ''} (${it.product_variants?.product_colors?.color_name ? it.product_variants.product_colors.color_name + ' / ' : ''}${it.product_variants?.size || ''})`; }).join(', ');
             const needsAction = requestNeedsAction(r);
             const actions = buildRequestActions(r);
             return `<div class="req-item ${isPickup?'type-pickup':'type-transfer'} ${needsAction && currentReqTab==='incoming' ? 'needs-action':''}">
@@ -10455,6 +10463,7 @@
                 items.push({
                     requestId: r.id, requestNumber: r.request_number,
                     variantId: it.product_variants?.id, sku: it.product_variants?.sku || '',
+                    code: it.product_variants?.product_colors?.products?.base_barcode || '',
                     name: it.product_variants?.product_colors?.products?.name || '',
                     size: it.product_variants?.size || '', colorName: it.product_variants?.product_colors?.color_name || '',
                     requiredQty: it.quantity,
@@ -10491,13 +10500,24 @@
             document.getElementById('scanTransferRows').innerHTML = `<div class="empty-state"><i class="fas fa-check-circle"></i>${t('receive.all_done')}</div>`;
             return;
         }
-        document.getElementById('scanTransferRows').innerHTML = ctx.items.map(it => {
-            const done = it.scannedQty >= it.requiredQty;
-            return `<div class="scan-item-row ${done ? 'done' : ''}">
+        // Still-to-scan lines on top, finished ones below; each group sorted by
+        // main code then size, so "what's stuck" is always the first thing seen.
+        const isDone = it => it.scannedQty >= it.requiredQty;
+        const rows = ctx.items.map((it, idx) => ({ it, idx })).sort((a, b) =>
+            (isDone(a.it) - isDone(b.it)) || (a.it.code || '').localeCompare(b.it.code || '', undefined, { numeric: true }) ||
+            compareSizes(a.it.size, b.it.size));
+        const units = ctx.items.reduce((s, it) => s + it.requiredQty, 0);
+        const scanned = ctx.items.reduce((s, it) => s + Math.min(it.scannedQty, it.requiredQty), 0);
+        document.getElementById('scanTransferRows').innerHTML =
+            `<div class="scan-summary">${t('receive.summary')}: ${scanned}/${units}</div>` +
+            rows.map(({ it, idx }) => {
+            const done = isDone(it);
+            return `<div class="scan-item-row ${done ? 'done' : 'stuck'}">
                 <div class="scan-item-info">
-                    <div class="si-name">${escapeHtml(it.name)} — ${escapeHtml(it.colorName)} / ${escapeHtml(it.size)}</div>
+                    <div class="si-name">${it.code ? `<span class="si-code">${escapeHtml(it.code)}</span>` : ''}${escapeHtml(it.name)} — ${escapeHtml(it.colorName)} / ${escapeHtml(it.size)}</div>
                     <div class="si-sub">${escapeHtml(it.sku)} · ${escapeHtml(it.requestNumber)}</div>
                 </div>
+                ${done ? '' : `<button type="button" class="scan-missing-btn" onclick="markReceiveLineMissing(${idx})">${t('receive.missing_btn')}</button>`}
                 <div class="scan-item-progress ${done ? 'done' : ''}">${done ? '<i class="fas fa-check-circle"></i> ' : ''}${it.scannedQty}/${it.requiredQty}</div>
             </div>`;
         }).join('');
@@ -10578,6 +10598,51 @@
     function forgetReceiveProgress(requestId) {
         for (const k of Object.keys(receiveProgress)) if (k.startsWith(requestId + ':')) delete receiveProgress[k];
         saveReceiveProgress();
+    }
+
+    // "Nėra": the item did not physically arrive. Removes the unscanned
+    // units from the transfer on the server (logged in transfer_missing_items)
+    // and, if everything else on that transfer is already scanned, completes
+    // it right away. A transfer left with no lines is closed as cancelled.
+    async function markReceiveLineMissing(idx) {
+        const ctx = receiveContext;
+        const it = ctx && ctx.items[idx];
+        if (!it) return;
+        const qty = it.requiredQty - it.scannedQty;
+        if (qty <= 0) return;
+        const label = `${it.code ? it.code + ' ' : ''}${it.name} — ${it.colorName} / ${it.size} × ${qty}`;
+        if (!confirm(`${t('receive.missing_confirm')}\n\n${label}`)) return;
+        const { data, error } = await sb.rpc('rpc_mark_transfer_line_missing', { p_request_id: it.requestId, p_variant_id: it.variantId, p_quantity: qty });
+        if (error) { toast(error.message, 'error'); return; }
+        toast(`${t('receive.missing_done')}: ${label}`, 'success');
+        it.requiredQty = it.scannedQty;
+        if (receiveContext) {
+            receiveContext.items = receiveContext.items.filter(x => x.requiredQty > 0);
+            renderReceiveModal();
+        }
+        if (data && data.status === 'CANCELLED') {
+            forgetReceiveProgress(it.requestId);
+            await loadRequests();
+        } else {
+            await maybeCompleteReceiveRequest(it.requestId);
+        }
+    }
+
+    async function renderMissingLog() {
+        const cont = document.getElementById('reqListContainer');
+        cont.innerHTML = `<div class="empty-state"><i class="fas fa-spinner fa-spin"></i>${t('common.loading')}</div>`;
+        const { data, error } = await sb.rpc('rpc_get_transfer_missing_log', { p_days: 60 });
+        if (currentReqTab !== 'missing') return;
+        if (error) { cont.innerHTML = `<div class="empty-state">${escapeHtml(error.message)}</div>`; return; }
+        const rows = data || [];
+        if (!rows.length) { cont.innerHTML = `<div class="empty-state"><i class="fas fa-check-circle"></i>${t('req.missing_none')}</div>`; return; }
+        cont.innerHTML = `<div class="section-card"><div class="sale-line-table-wrap"><table class="sale-line-table missing-log-table">
+            <thead><tr><th>${t('req.missing_col_when')}</th><th>${t('ds.col_barcode')}</th><th>${t('ds.col_item')}</th><th>${t('ds.col_color')}</th><th>${t('ds.col_size')}</th><th>${t('ds.col_qty')}</th><th>Nr.</th><th>${t('req.missing_col_by')}</th></tr></thead>
+            <tbody>${rows.map(r => `<tr>
+                <td>${new Date(r.reported_at).toLocaleString(currentLocale(), { month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit' })}</td>
+                <td><b>${escapeHtml(r.code || '—')}</b></td><td>${escapeHtml(r.name)}</td><td>${escapeHtml(r.color)}</td><td>${escapeHtml(r.size)}</td>
+                <td>${r.quantity}</td><td class="muted">${escapeHtml(r.request_number)}<br>${escapeHtml(r.source)} → ${escapeHtml(r.target)}</td>
+                <td class="muted">${escapeHtml((r.reported_by || '').split('@')[0])}</td></tr>`).join('')}</tbody></table></div></div>`;
     }
 
     // Receives only the scanned units of each partly-scanned transfer
