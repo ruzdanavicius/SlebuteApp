@@ -614,6 +614,8 @@
         .img-hover-preview .hover-thumb { width: 220px; height: 220px; object-fit: contain; border-radius: 8px; background: var(--card-bg-raised); }
         .img-hover-preview img.hover-thumb { display: block; background: #fff; }
         .ds-hoverable { cursor: zoom-in; }
+        .ds-clickable { cursor: pointer; }
+        .ds-clickable:hover b { text-decoration: underline; text-decoration-style: dotted; }
         /* Daily Sales stock popup (option C1): big photo left, then each store's
            colours stacked, one fixed size slot per size so rows line up. */
         .stock-hover-preview { position: fixed; z-index: 999; display: none; pointer-events: none; background: var(--card-bg); border: var(--glass-border); border-radius: 12px; padding: 14px; box-shadow: 0 12px 32px var(--shadow-color); max-height: calc(100vh - 16px); overflow: hidden; }
@@ -11966,7 +11968,7 @@
         if (stockPreviewAnchor === evt.currentTarget) { hideStockPreview(); return; }
         openStockPreview(evt.currentTarget, productId, variantId);
     }
-    /* DAILY SALES RECEIPT POPUP: hover (tap on tablet) over a line's Suma
+    /* DAILY SALES RECEIPT POPUP: click (or tap) a line's Suma
        shows that whole sale as a receipt. Built from dailySalesLinesCache —
        every line of an order on this day is already loaded (they share one
        created_at), so no extra query. Basket discount shown once, order-level. */
@@ -12072,16 +12074,11 @@
             <div class="center" style="font-weight:700;">${BRAND_WEBSITE}</div>`;
     }
 
-    function showReceiptPreview(evt, orderId, orderItemId) {
-        if (!canHover()) return;
-        const anchor = evt.currentTarget;
-        clearTimeout(stockPreviewTimer);
-        stockPreviewTimer = setTimeout(() => openHoverPopup(anchor, receiptPreviewHTML(orderId, orderItemId)), 150);
-    }
-
+    // Click (mouse or tap) only — no hover: a second click on the same Suma,
+    // a click elsewhere, Escape or scroll closes it.
     function tapReceiptPreview(evt, orderId, orderItemId) {
-        if (canHover()) return;
         evt.stopPropagation();
+        clearTimeout(stockPreviewTimer);
         if (stockPreviewAnchor === evt.currentTarget) { hideStockPreview(); return; }
         openHoverPopup(evt.currentTarget, receiptPreviewHTML(orderId, orderItemId));
     }
@@ -12362,7 +12359,7 @@
                                 <td>${l.quantity}</td>
                                 <td>${money(l.unit_price)}</td>
                                 <td>${lineDiscount > 0.004 ? `-${money(lineDiscount)}` : '—'}</td>
-                                <td class="ds-hoverable" onmouseenter="showReceiptPreview(event, ${l.order_id}, ${l.order_item_id})" onmouseleave="hideStockPreview(100)" onclick="tapReceiptPreview(event, ${l.order_id}, ${l.order_item_id})"><b>${money(displayTotal)}</b></td>
+                                <td class="ds-clickable" onclick="tapReceiptPreview(event, ${l.order_id}, ${l.order_item_id})"><b>${money(displayTotal)}</b></td>
                                 <td><div class="ds-stock-cell">
                                     ${(() => {
                                         const v = variantById.get(l.variant_id);
