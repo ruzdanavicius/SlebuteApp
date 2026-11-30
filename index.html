@@ -963,6 +963,10 @@
         .receipt-paper hr { border: none; border-top: 1px dashed #999; margin: 8px 0; }
         .receipt-line { display:flex; justify-content:space-between; gap: 8px; }
         .receipt-qr { display:flex; justify-content:center; margin: 10px 0; }
+        /* POS sale-complete modal only: the cashier sees the short plain
+           receipt (#receiptPaper); Print sends the branded one (#receiptPrintPaper). */
+        #receiptPrintPaper { display: none; }
+        @media print { #receiptPaper { display: none !important; } #receiptPrintPaper { display: block !important; } }
         /* Branded receipt (brandedReceiptHTML) — printed, Daily Sales hover, order view */
         .receipt-paper .rc-logo { height: 56px; display: block; margin: 0 auto 4px; }
         .receipt-paper.paper-58 .rc-logo { height: 44px; }
@@ -2263,6 +2267,7 @@
                 </div>
                 <div id="printArea">
                     <div class="receipt-paper" id="receiptPaper"></div>
+                    <div class="receipt-paper" id="receiptPrintPaper"></div>
                 </div>
                 <div style="display:flex; gap:10px; margin-top:18px;">
                     <button class="btn btn-ghost" style="flex:1;" onclick="window.print()"><i class="fas fa-print"></i> <span data-i18n="receipt.print">Print</span></button>
@@ -6083,6 +6088,9 @@
         note.innerText = t('offline.receipt_pending_note');
         paper.appendChild(badge);
         paper.appendChild(note);
+        const printPaper = document.getElementById('receiptPrintPaper');
+        printPaper.appendChild(badge.cloneNode(true));
+        printPaper.appendChild(note.cloneNode(true));
     }
 
     function localId6(localId) { return localId.slice(-6).toUpperCase(); }
@@ -14449,16 +14457,38 @@ ${qrBlock}${field(skuT.g, qrColX, skuT.y)}${field(colourT.g, qrColX, colourT.y)}
     function setReceiptPaper(size) {
         receiptPaperSize = size;
         document.getElementById('receiptPaper').classList.toggle('paper-58', size === '58');
+        document.getElementById('receiptPrintPaper').classList.toggle('paper-58', size === '58');
         document.getElementById('paperBtn80').classList.toggle('active', size === '80');
         document.getElementById('paperBtn58').classList.toggle('active', size === '58');
     }
 
     function showReceipt(saleResult, soldItems) {
         const store = STORES.find(s => s.id === DEVICE_LOCATION_ID);
-        const paper = document.getElementById('receiptPaper');
         const subtotal = Number(saleResult.subtotal) || 0;
         const total = Number(saleResult.grand_total) || 0;
-        paper.innerHTML = brandedReceiptHTML({
+        const change = Number(saleResult.change_due) || 0;
+        // On screen: the short plain receipt (pre-27-Nov layout) — one line
+        // per item, easy to take in at a busy till. It grows with the basket.
+        const lines = soldItems.map(i => `<div class="receipt-line"><span>${i.qty}x ${escapeHtml(i.name)} (${escapeHtml(i.size)})${i.isClearance ? ' *' : ''}</span><span>${money(cartLineTotal(i))}</span></div>`).join('');
+        const qr = saleResult.order_number ? receiptQrImg(saleResult.order_number, 3) : '';
+        document.getElementById('receiptPaper').innerHTML = `
+            <h3>${escapeHtml(store?.name || '')}</h3>
+            <p class="center">${new Date().toLocaleString(currentLocale())}</p>
+            <p class="center">${t('receipt.cashier')} ${escapeHtml(PROFILE?.full_name || '')}</p>
+            <hr>
+            ${lines}
+            ${soldItems.some(i => i.isClearance) ? `<p class="center" style="font-weight:700;">* ${t('receipt.final_sale_note')}</p>` : ''}
+            <hr>
+            <div class="receipt-line"><span>${t('cart.subtotal')}</span><span>${money(subtotal)}</span></div>
+            ${saleResult.tax_total != null ? `<div class="receipt-line"><span>${t('receipt.vat_incl')}</span><span>${money(saleResult.tax_total)}</span></div>` : ''}
+            <div class="receipt-line" style="font-weight:700; font-size:0.95rem;"><span>${t('receipt.total_label')}</span><span>${money(total)}</span></div>
+            ${change > 0 ? `<div class="receipt-line"><span>${t('receipt.change')}</span><span>${money(change)}</span></div>` : ''}
+            <hr>
+            <p class="center">${t('receipt.receipt_label')} ${escapeHtml(saleResult.order_number || '')}</p>
+            ${qr ? `<div class="receipt-qr">${qr}</div>` : ''}
+            <p class="center">${t('receipt.thank_you')}</p>`;
+        // Printed: the full branded receipt (company code, VAT no., QR…), unchanged.
+        document.getElementById('receiptPrintPaper').innerHTML = brandedReceiptHTML({
             store,
             orderNumber: saleResult.order_number,
             cashier: PROFILE?.full_name,
