@@ -14473,6 +14473,7 @@ ${qrBlock}${field(skuT.g, qrColX, skuT.y)}${field(colourT.g, qrColX, colourT.y)}
         const qr = saleResult.order_number ? receiptQrImg(saleResult.order_number, 3) : '';
         document.getElementById('receiptPaper').innerHTML = `
             <h3>${escapeHtml(store?.name || '')}</h3>
+            ${store?.address ? `<p class="center">${escapeHtml(store.address)}</p>` : ''}
             <p class="center">${new Date().toLocaleString(currentLocale())}</p>
             <p class="center">${t('receipt.cashier')} ${escapeHtml(PROFILE?.full_name || '')}</p>
             <hr>
