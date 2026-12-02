@@ -3408,15 +3408,17 @@
     const barcodeInput = document.getElementById('barcodeInput');
     const cashTenderedInputEl = document.getElementById('cashTenderedInput');
 
-    // Puts the cursor back in the barcode/search field, always. It used to
-    // jump into "cash tendered" once the basket had items (request
-    // 2026-09-12), but then the next scan was typed into the cash amount
-    // and the timing guard didn't always catch it (2026-12-02: a label code
-    // landed in "Gauta grynaisiais"). The cashier taps the cash field to
-    // type an amount; a scan typed there is still moved to the barcode
-    // field — see the amount-field handling in setupScanner().
+    // Puts the cursor wherever a cashier should type next: "cash tendered" once
+    // there's something in the basket and Cash is the tender (the common
+    // case, matching request 2026-09-12 — no extra tap to start typing the
+    // amount; the owner confirmed 2026-12-02 this must stay), the barcode
+    // field otherwise (empty basket, or Card/Split where there's no
+    // free-text amount field to prefill). A scan made while the cursor sits
+    // in "cash tendered" is moved to the barcode field and added to the sale
+    // — see moveScanToBarcodeField() in setupScanner().
     function focusPosEntryPoint() {
-        barcodeInput.focus();
+        if (cart.length > 0 && paymentMethod === 'CASH') cashTenderedInputEl.focus();
+        else barcodeInput.focus();
     }
 
 
