@@ -5990,7 +5990,13 @@
             p_discount_total: discEur > 0 ? discEur : 0,
             p_discount_type: discEur > 0 ? 'FIXED' : null,
             p_customer: null,
-            p_override_pin: discountOverridePin || null
+            p_override_pin: discountOverridePin || null,
+            // One id per sale. The server saves a given id once and returns the
+            // existing order on a repeat (migration 20261202154228), so a
+            // double send, or an offline-queue replay of a sale that did reach
+            // the server, can't create a second order. Kept in the queued
+            // payload for that reason.
+            p_client_sale_id: newClientSaleId()
         };
 
         try {
@@ -6079,6 +6085,14 @@
         }
         if (!isOnline && !err.code && !err.status) return true;
         return false;
+    }
+
+    function newClientSaleId() {
+        if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+        const b = crypto.getRandomValues(new Uint8Array(16));
+        b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+        const h = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+        return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
     }
 
     function queueSaleLocally(payload, cartSnapshot) {
