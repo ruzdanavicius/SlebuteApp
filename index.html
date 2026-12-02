@@ -495,6 +495,7 @@
         .form-group label { display: block; color: var(--text-secondary); margin-bottom: 7px; font-size: 0.82rem; }
         .form-input { width: 100%; background: var(--input-bg); border: 1px solid rgba(36,22,30,0.14); padding: 11px; border-radius: 8px; color: var(--text-primary); font-size: 0.92rem; outline: none; transition: 0.2s; }
         .form-input:focus { border-color: var(--accent-color); box-shadow: 0 0 0 3px var(--accent-tint); }
+        .form-input.input-invalid { border-color: var(--danger-color); background: var(--danger-tint); }
         .section-title { font-size: 1.02rem; font-weight: 700; margin-bottom: 14px; display:flex; align-items:center; justify-content:space-between; }
         input[type="color"] { -webkit-appearance: none; border: none; width: 46px; height: 40px; cursor: pointer; border-radius: 8px; padding: 0; overflow: hidden; flex-shrink:0; }
         input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
@@ -2410,7 +2411,7 @@
             'cart.disc_row': 'Discount', 'cart.disc_row_eur': 'Discount (€)', 'cart.pay_row': 'Payment', 'cart.special_disc': 'Special discount',
             'cart.special_hint': '= {pct} % off. To pay: {total}', 'cart.special_pin': 'Over 25 % – admin PIN will be needed', 'cart.special_over': 'Discount cannot exceed the total',
             'cart.cash': 'Cash', 'cart.card': 'Card', 'cart.split': 'Split', 'cart.gift_card': 'Gift Card',
-            'cart.cash_tendered': 'Cash tendered (€)', 'cart.subtotal': 'Subtotal', 'cart.discount': 'Discount',
+            'cart.cash_tendered': 'Cash tendered (€)', 'cart.cash_implausible': 'Check the cash amount','cart.subtotal': 'Subtotal', 'cart.discount': 'Discount',
             'discount.cap_toast': 'Discounts over 25% need manager approval — reverted to 25%.',
             'discount.override_title': 'Manager approval needed', 'discount.override_hint': 'A discount over 25% needs an admin or manager PIN.',
             'discount.override_pin_label': 'Admin / manager PIN', 'discount.override_ok': 'Approve',
@@ -2816,7 +2817,7 @@
             'cart.disc_row': 'Nuolaida', 'cart.disc_row_eur': 'Nuolaida (€)', 'cart.pay_row': 'Apmokėjimas', 'cart.special_disc': 'Speciali nuolaida',
             'cart.special_hint': '= {pct} % nuolaida. Mokėtina: {total}', 'cart.special_pin': 'Virš 25 % – reikės administratoriaus PIN', 'cart.special_over': 'Nuolaida negali viršyti sumos',
             'cart.cash': 'Grynieji', 'cart.card': 'Kortelė', 'cart.split': 'Mišrus', 'cart.gift_card': 'Dovanų kortelė',
-            'cart.cash_tendered': 'Gauta grynaisiais (€)', 'cart.subtotal': 'Tarpinė suma', 'cart.discount': 'Nuolaida',
+            'cart.cash_tendered': 'Gauta grynaisiais (€)', 'cart.cash_implausible': 'Patikrinkite sumą','cart.subtotal': 'Tarpinė suma', 'cart.discount': 'Nuolaida',
             'discount.cap_toast': 'Nuolaidoms virš 25% reikia vadovo patvirtinimo — grąžinta iki 25%.',
             'discount.override_title': 'Reikia vadovo patvirtinimo', 'discount.override_hint': 'Nuolaidai virš 25% reikia administratoriaus ar vadovo PIN.',
             'discount.override_pin_label': 'Administratoriaus / vadovo PIN', 'discount.override_ok': 'Patvirtinti',
@@ -3410,9 +3411,11 @@
     // Puts the cursor wherever a cashier should type next: "cash tendered" once
     // there's something in the basket and Cash is the tender (the common
     // case, matching request 2026-09-12 — no extra tap to start typing the
-    // amount), the barcode field otherwise (empty basket, or Card/Split where
-    // there's no free-text amount field to prefill). Scanning still works
-    // with focus on either field — see scanCouldOwnFocus().
+    // amount; the owner confirmed 2026-12-02 this must stay), the barcode
+    // field otherwise (empty basket, or Card/Split where there's no
+    // free-text amount field to prefill). A scan made while the cursor sits
+    // in "cash tendered" is moved to the barcode field and added to the sale
+    // — see moveScanToBarcodeField() in setupScanner().
     function focusPosEntryPoint() {
         if (cart.length > 0 && paymentMethod === 'CASH') cashTenderedInputEl.focus();
         else barcodeInput.focus();
@@ -3942,6 +3945,46 @@
 
     function resetScanBuffer() { scanBuffer = ''; scanKeyTimes = []; amountPreScanSnapshot = null; }
 
+    // A pause longer than this between two keys starts a new burst. Without
+    // it, slow hand-typed keys (e.g. "20" typed into cash tendered) stayed in
+    // the buffer, a scan right after them averaged out as "human typing", and
+    // the scanned digits stayed in the amount field (2026-12-02).
+    const SCAN_BURST_GAP_MS = 150;
+    let lastScanKeyT = 0;
+    // True only while moveScanToBarcodeField() moves focus, so the focusin
+    // reset below doesn't throw away the scan being moved.
+    let scanRedirectingFocus = false;
+
+    // Three keys in a row, each under 50 ms after the one before: no person
+    // types an amount that fast, every scanner does. Decided after 3 keys so
+    // a scan is caught mid-way, whether it ends with Enter, Tab or nothing.
+    function looksLikeScanInProgress() {
+        const n = scanKeyTimes.length;
+        if (n < 3) return false;
+        return (scanKeyTimes[n-1] - scanKeyTimes[n-2]) < 50 && (scanKeyTimes[n-2] - scanKeyTimes[n-3]) < 50;
+    }
+
+    // A scan has started inside an amount field: put the amount fields back
+    // to what they held before the burst, move the cursor to the barcode
+    // field and carry on there, so the rest of the scan adds the item to the
+    // sale like any other scan.
+    function moveScanToBarcodeField() {
+        if (amountPreScanSnapshot) restoreAmountFields(amountPreScanSnapshot);
+        amountPreScanSnapshot = null;
+        scanRedirectingFocus = true;
+        try { barcodeInput.focus(); } finally { scanRedirectingFocus = false; }
+        if (document.activeElement !== barcodeInput) {
+            // Barcode field not focusable right now (hidden layout): at least
+            // get out of the amount field — with nothing focused the Enter
+            // handler below still treats the burst as a scan.
+            scanRedirectingFocus = true;
+            try { document.activeElement && document.activeElement.blur(); } finally { scanRedirectingFocus = false; }
+            return;
+        }
+        barcodeInput.value = scanBuffer;
+        barcodeInput.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
     function looksLikeHardwareScan() {
         if (scanBuffer.length < 3 || scanKeyTimes.length < 3) return false;
         const intervals = [];
@@ -3953,10 +3996,10 @@
     // True when the barcode field is focused, or nothing meaningfully focused
     // (activeElement is missing/body), or cashTenderedInput is focused — i.e.
     // there's no other field whose own Enter behavior this listener could be
-    // stepping on. cashTenderedInput is included so a cashier can keep
-    // scanning items straight into the cart while the cursor sits in "cash
-    // tendered" (see focusPosEntryPoint()) — the char-buffering below keeps a
-    // scanned code's digits from ever landing in the typed amount.
+    // stepping on. The amount fields are included so a scan made while the
+    // cashier is in one of them still goes to the sale: normally it's moved
+    // to the barcode field after 3 keys (moveScanToBarcodeField()), and the
+    // Enter roll-back below catches what that misses.
     function scanCouldOwnFocus() {
         const el = document.activeElement;
         return el === barcodeInput || isScanSafeAmountField(el) || !el || el === document.body;
@@ -3966,10 +4009,19 @@
         // Any focus change — mouse click into a different field, Tab, a
         // modal opening — invalidates whatever was mid-buffer, so it can
         // never bleed into a field it wasn't typed for.
-        document.addEventListener('focusin', resetScanBuffer, true);
+        document.addEventListener('focusin', () => { if (!scanRedirectingFocus) resetScanBuffer(); }, true);
 
         document.addEventListener('keydown', (e) => {
             const t = performance.now();
+            // Scanners set to end a code with Tab instead of Enter: in the
+            // barcode field, a Tab right after a scan burst finishes the scan.
+            if (e.code === 'Tab' && document.activeElement === barcodeInput && looksLikeHardwareScan()) {
+                e.preventDefault();
+                const code = scanBuffer;
+                resetScanBuffer();
+                resolveScan(code, true);
+                return;
+            }
             if (e.code === 'Enter' || e.code === 'NumpadEnter') {
                 const active = document.activeElement;
                 const activeIsBarcodeField = active === barcodeInput;
@@ -4035,7 +4087,10 @@
             }
             const ch = usLayoutChar(e);
             if (ch !== null) {
-                if (scanBuffer.length === 0 && isScanSafeAmountField(document.activeElement)) {
+                if (scanBuffer.length > 0 && t - lastScanKeyT > SCAN_BURST_GAP_MS) resetScanBuffer();
+                lastScanKeyT = t;
+                const inAmountField = isScanSafeAmountField(document.activeElement);
+                if (scanBuffer.length === 0 && inAmountField) {
                     // First char of a fresh burst while the amount field is
                     // focused — snapshot now, before this keystroke's native
                     // insertion happens (this listener runs in the capture
@@ -4045,6 +4100,17 @@
                 scanBuffer += ch;
                 scanKeyTimes.push(t);
                 if (scanBuffer.length > 40) { scanBuffer = scanBuffer.slice(-40); scanKeyTimes = scanKeyTimes.slice(-40); }
+                if (inAmountField) {
+                    if (looksLikeScanInProgress()) {
+                        // A scan, not an amount: never let it into the field.
+                        e.preventDefault();
+                        moveScanToBarcodeField();
+                    } else if (!e.ctrlKey && !e.metaKey && !e.altKey && !/[0-9.,]/.test(ch)) {
+                        // Amount fields take digits and a decimal separator
+                        // only, so letters from a label code never get in.
+                        e.preventDefault();
+                    }
+                }
             } else if (e.code !== 'ShiftLeft' && e.code !== 'ShiftRight' && e.code !== 'CapsLock') {
                 resetScanBuffer();
             }
@@ -5753,9 +5819,14 @@
         if (paymentMethod === 'CASH') {
             const tendered = parseFloat(document.getElementById('cashTenderedInput').value) || 0;
             const change = round2(tendered - total);
+            // More than €500 change can't be a real cash payment here — it's
+            // a scanned code that slipped into the field. Block Pay (and
+            // Enter, which checks the same button) until it's corrected.
+            const implausible = change > 500;
             document.getElementById('changeRow').style.display = 'flex';
-            document.getElementById('changeDisplay').innerText = money(Math.max(0, change));
-            payBtn.disabled = tendered < total - 0.001;
+            document.getElementById('changeDisplay').innerText = implausible ? t('cart.cash_implausible') : money(Math.max(0, change));
+            document.getElementById('cashTenderedInput').classList.toggle('input-invalid', implausible);
+            payBtn.disabled = tendered < total - 0.001 || implausible;
         } else if (paymentMethod === 'SPLIT') {
             const cashV = parseFloat(document.getElementById('splitCashInput').value) || 0;
             const cardV = parseFloat(document.getElementById('splitCardInput').value) || 0;
