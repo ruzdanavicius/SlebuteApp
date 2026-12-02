@@ -5950,9 +5950,9 @@
         await findOpenRegister();
         if (!currentRegister) {
             quickOpenReturnTo = 'checkout';
-            document.getElementById('quickOpenFloatInput').value = '';
             document.getElementById('quickOpenHint').innerText = t('quickopen.hint');
             document.getElementById('quickOpenRegisterModal').classList.add('active');
+            prefillOpeningFloat();
             return;
         }
 
@@ -11828,9 +11828,31 @@
     // instead of resuming a sale.
     function openOpenShiftModal() {
         quickOpenReturnTo = 'register';
-        document.getElementById('quickOpenFloatInput').value = '';
         document.getElementById('quickOpenHint').innerText = t('quickopen.hint_register');
         document.getElementById('quickOpenRegisterModal').classList.add('active');
+        prefillOpeningFloat();
+    }
+
+    // The drawer isn't emptied overnight, so the opening float is normally
+    // exactly what was counted at this store's last close. Prefill it and
+    // select it, so the cashier just presses Enter — or types over it if the
+    // drawer was topped up / emptied. Left blank (no error) if there is no
+    // previous close or the lookup fails (e.g. offline).
+    async function prefillOpeningFloat() {
+        const input = document.getElementById('quickOpenFloatInput');
+        input.value = '';
+        input.focus();
+        try {
+            const { data } = await sb.from('cash_registers').select('closing_cash_counted')
+                .eq('location_id', DEVICE_LOCATION_ID).eq('status', 'CLOSED')
+                .not('closing_cash_counted', 'is', null)
+                .order('closed_at', { ascending: false }).limit(1).maybeSingle();
+            // Don't overwrite anything the cashier started typing meanwhile.
+            if (data && input.value === '') {
+                input.value = Number(data.closing_cash_counted).toFixed(2);
+                input.select();
+            }
+        } catch (e) {}
     }
 
     // Shared confirm handler for the "open register" popup, used both when
