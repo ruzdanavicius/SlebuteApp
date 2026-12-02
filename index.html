@@ -5992,7 +5992,7 @@
             p_customer: null,
             p_override_pin: discountOverridePin || null,
             // One id per sale. The server saves a given id once and returns the
-            // existing order on a repeat (migration 20261202154228), so a
+            // existing order on a repeat (migration 20261202161115), so a
             // double send, or an offline-queue replay of a sale that did reach
             // the server, can't create a second order. Kept in the queued
             // payload for that reason.
