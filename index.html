@@ -4012,7 +4012,15 @@
         document.addEventListener('focusin', () => { if (!scanRedirectingFocus) resetScanBuffer(); }, true);
 
         document.addEventListener('keydown', (e) => {
-            const t = performance.now();
+            // When the key actually arrived, not when this handler got to run.
+            // While the first characters of a scan are typed into the search
+            // box the grid re-renders (e.g. "SKU-" matches every product); on
+            // a slow till that took >150 ms, the next key was handled late,
+            // looked like a pause (SCAN_BURST_GAP_MS) and wiped the start of
+            // the scan, so "SKU-6204-ONE-b3bf" was looked up as
+            // "6204-ONE-b3bf" -> "Prekė nerasta" (2026-12-03). e.timeStamp is
+            // set when the event is created, so a busy screen can't stretch it.
+            const t = (e.timeStamp > 0) ? e.timeStamp : performance.now();
             // Scanners set to end a code with Tab instead of Enter: in the
             // barcode field, a Tab right after a scan burst finishes the scan.
             if (e.code === 'Tab' && document.activeElement === barcodeInput && looksLikeHardwareScan()) {
