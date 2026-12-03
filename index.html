@@ -12314,7 +12314,11 @@
         return DEVICE_LOCATION_ID;
     }
 
-    function renderDailySalesView() {
+    // resetToToday: true when the cashier opens the page from the nav. A day
+    // picked earlier must NOT survive leaving and coming back — a cashier
+    // once read an older day as today's and sold an already-sold item again.
+    // In-place refreshes (language switch, shift close) keep the picked day.
+    function renderDailySalesView(resetToToday) {
         const sel = document.getElementById('dailySalesLocation');
         const isAdmin = PROFILE && PROFILE.role === 'admin';
         sel.classList.toggle('hidden', !isAdmin || STORES.length < 2);
@@ -12324,7 +12328,7 @@
             sel.value = STORES.some(s => String(s.id) === keep) ? keep : String(STORES[0]?.id ?? '');
         }
         const input = document.getElementById('dailySalesDate');
-        if (!input.value) input.value = todayDateStr();
+        if (resetToToday || !input.value) input.value = todayDateStr();
         loadDailySalesDay(input.value);
     }
 
@@ -15111,7 +15115,7 @@ ${qrBlock}${field(skuT.g, qrColX, skuT.y)}${field(colourT.g, qrColX, colourT.y)}
         }
         else if (view === 'requests') { enterRequestsView(); }
         else if (view === 'register') { renderRegisterView(); }
-        else if (view === 'dailysales') { renderDailySalesView(); }
+        else if (view === 'dailysales') { renderDailySalesView(true); }
         else if (view === 'dashboard') { renderDashboardView(); }
         else if (view === 'suppliers') {
             // Same rule as POS/Manage Catalog above — cleared at view entry,
