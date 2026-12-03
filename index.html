@@ -2449,6 +2449,7 @@
             'scantransfer.manual': 'Scanner not working? Confirm manually instead.',
             'returns.title': 'Scan Returns', 'returns.hint_prefix': 'Scan each returned item — stock updates at',
             'returns.hint_suffix': 'once confirmed.', 'returns.scan_hint': 'Scan a receipt, type an order number, or scan an item to begin.',
+            'returns.sold_in_prefix': 'Sold on receipt', 'returns.refund_that_sale': 'Refund this sale', 'returns.stock_only_hint': 'Stock only — the customer gets no money back this way. To refund them, tap their sale:',
             'returns.recent_sales_warn_prefix': "You've sold", 'returns.recent_sales_warn_suffix': 'of this in the last 90 days — confirm this is correct.',
             'returns.confirm': 'Confirm Returns', 'returns.this_store': 'this store',
             'pos.returns_title': 'Scan a receipt to void/refund a sale, or scan an item to restock a return',
@@ -2855,6 +2856,7 @@
             'scantransfer.manual': 'Skeneris neveikia? Patvirtinkite rankiniu būdu.',
             'returns.title': 'Nuskaityti grąžinimus', 'returns.hint_prefix': 'Nuskaitykite kiekvieną grąžinamą prekę — kiekis atnaujinamas',
             'returns.hint_suffix': 'patvirtinus.', 'returns.scan_hint': 'Nuskaitykite kvitą, įveskite užsakymo numerį arba nuskaitykite prekę, kad pradėtumėte.',
+            'returns.sold_in_prefix': 'Parduota kvitu', 'returns.refund_that_sale': 'Grąžinti šį pardavimą', 'returns.stock_only_hint': 'Tik grąžinama į sandėlį — pinigai pirkėjui taip negrąžinami. Norėdami grąžinti pinigus, paspauskite pardavimą:',
             'returns.recent_sales_warn_prefix': 'Per pastarąsias 90 d. parduota', 'returns.recent_sales_warn_suffix': 'vnt. šios prekės — patikrinkite, ar tikrai teisinga.',
             'returns.confirm': 'Patvirtinti grąžinimus', 'returns.this_store': 'šioje parduotuvėje',
             'pos.returns_title': 'Nuskaitykite kvitą, kad anuliuotumėte/grąžintumėte pardavimą, arba nuskaitykite prekę, kad ją pargrąžintumėte į sandėlį',
@@ -10868,6 +10870,10 @@
     // already uses. recentSalesFetchPromise dedupes concurrent scans so two
     // quick scans in a row don't trigger two fetches.
     let recentSalesQtyMap = null;
+    // Map<variantId, [{ order_number, created_at }]>, newest first — same fetch
+    // as recentSalesQtyMap. Lets a blind-scanned return jump straight to the
+    // sale it came from, so the money side is reversed too (not just stock).
+    let recentSalesOrdersMap = null;
     let recentSalesFetchPromise = null;
     let refundOrder = null; // { order_id, order_number, status, ..., items:[{..., selectedQty}] } — order-linked path
     let selectedReturnReason = null; // 'WRONG_SIZE' | 'CHANGED_MIND' | 'DEFECTIVE' | 'OTHER' | null — shared by both paths
@@ -10896,6 +10902,7 @@
         refundOrder = null;
         recentSalesQtyCache = new Map();
         recentSalesQtyMap = null;
+        recentSalesOrdersMap = null;
         recentSalesFetchPromise = null;
         returnsModalOpen = true;
         document.getElementById('returnsStoreLabel').innerText = STORES.find(s => s.id === DEVICE_LOCATION_ID)?.name || t('returns.this_store');
@@ -10923,6 +10930,7 @@
         refundOrder = null;
         recentSalesQtyCache = new Map();
         recentSalesQtyMap = null;
+        recentSalesOrdersMap = null;
         recentSalesFetchPromise = null;
         resetReturnReasonChips();
         closeModal('returnsModal');
@@ -11163,11 +11171,19 @@
             // pareto/top-seller math: COMPLETED orders, fully-refunded lines
             // excluded.
             const map = new Map();
+            const orders = new Map();
             for (const l of data) {
                 if (l.status !== 'COMPLETED' || l.is_refunded) continue;
                 map.set(l.variant_id, (map.get(l.variant_id) || 0) + l.quantity);
+                if (l.order_number) {
+                    const list = orders.get(l.variant_id) || [];
+                    if (!list.some(o => o.order_number === l.order_number)) list.push({ order_number: l.order_number, created_at: l.created_at });
+                    orders.set(l.variant_id, list);
+                }
             }
+            for (const list of orders.values()) list.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
             recentSalesQtyMap = map;
+            recentSalesOrdersMap = orders;
             return map;
         })();
         return recentSalesFetchPromise;
@@ -11204,9 +11220,39 @@
                     <button class="icon-btn" onclick="returnsQueue.splice(${i},1); renderReturnsModal();" title="${t('common.remove')}"><i class="fas fa-times"></i></button>
                 </div>
                 ${warningHtml}
+                ${recentSaleLinksHTML(r, i)}
             </div>`;
         }).join('');
         document.getElementById('returnsConfirmBtn').disabled = returnsQueue.length === 0;
+    }
+
+    // The blind path only puts the item back on the shelf — it reverses no
+    // money and leaves the sale counted. When this store sold the scanned
+    // item recently, list those sales (newest first, max 3) so one tap
+    // switches to the order-linked refund with the item already selected.
+    function recentSaleLinksHTML(r, i) {
+        const list = (recentSalesOrdersMap && recentSalesOrdersMap.get(r.variantId)) || [];
+        if (!list.length) return '';
+        const btns = list.slice(0, 3).map((o, j) => {
+            const when = new Date(o.created_at).toLocaleString(currentLocale(), { dateStyle: 'short', timeStyle: 'short' });
+            return `<button class="btn btn-ghost" style="font-size:0.78rem; padding:6px 10px; justify-content:flex-start;" onclick="refundSaleFromReturn(${i}, ${j})">
+                <i class="fas fa-receipt"></i> ${t('returns.sold_in_prefix')} ${escapeHtml(o.order_number)} · ${escapeHtml(when)} — <b>${t('returns.refund_that_sale')}</b></button>`;
+        }).join('');
+        return `<div style="margin-top:6px; display:flex; flex-direction:column; gap:4px;">
+            <div class="muted" style="font-size:0.75rem;">${t('returns.stock_only_hint')}</div>${btns}</div>`;
+    }
+
+    async function refundSaleFromReturn(i, j) {
+        const r = returnsQueue[i];
+        const o = r && recentSalesOrdersMap && (recentSalesOrdersMap.get(r.variantId) || [])[j];
+        if (!o) return;
+        await lookupOrderForRefund(o.order_number);
+        if (!refundOrder) return; // lookup failed — status line says why, blind queue untouched
+        const it = refundOrder.items.find(x => x.variant_id === r.variantId);
+        if (it && !it.is_clearance) {
+            it.selectedQty = Math.min(r.qty, refundLineRemaining(it));
+            renderRefundOrderView();
+        }
     }
 
     async function confirmReturns() {
@@ -12511,6 +12557,7 @@
                                             </span>`;
                                         }).join('')}</div>`;
                                     })()}
+                                    ${l.status === 'COMPLETED' && !l.is_refunded && l.order_number ? `<i class="fas fa-rotate-left ds-stock-refund-icon" title="${t('ds.refund_action_title')}" onclick="openRefundForOrder('${escapeHtml(l.order_number)}')"></i>` : ''}
                                     ${v ? `<i class="fas fa-right-left ds-stock-transfer-icon" title="${t('ds.rebalance_action_title')}" onclick="openStockRebalanceModal(${l.variant_id})"></i>` : ''}
                                 </div></td>
                             </tr>`;
