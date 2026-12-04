@@ -2535,6 +2535,8 @@
             'returns.different_order': 'Look up a different order',
             'returns.auto_opened_prefix': 'This item was sold on receipt', 'returns.auto_opened_selected': 'It is selected — check and continue. Not this sale? Tap "Look up a different order".',
             'returns.auto_opened_pick': 'Tick the returned item. Not this sale? Tap "Look up a different order".',
+            'returns.pick_sale_hint': 'This item is on several receipts — pick the one the customer has.', 'returns.pick_sale_title': 'Which receipt?',
+            'returns.pick_sale_none': 'None of these — return to stock only', 'returns.pick_sale_none_style': 'None of these',
             'returns.style_no_sale': 'this code covers several colours/sizes and no recent sale was found here. Scan the size label or enter the receipt number.', 'returns.remaining_of': 'of',
             'returns.fully_refunded_tag': 'fully refunded', 'returns.confirm_refund': 'Confirm Refund',
             'returns.select_at_least_one': 'Select at least one item to refund.', 'returns.processing_refund': 'Processing...',
@@ -2996,6 +2998,8 @@
             'returns.different_order': 'Ieškoti kito užsakymo',
             'returns.auto_opened_prefix': 'Ši prekė parduota kvitu', 'returns.auto_opened_selected': 'Ji pažymėta — patikrinkite ir tęskite. Ne tas pardavimas? Spauskite „Ieškoti kito užsakymo“.',
             'returns.auto_opened_pick': 'Pažymėkite grąžinamą prekę. Ne tas pardavimas? Spauskite „Ieškoti kito užsakymo“.',
+            'returns.pick_sale_hint': 'Ši prekė yra keliuose kvituose — pasirinkite tą, kurį turi pirkėjas.', 'returns.pick_sale_title': 'Kuris kvitas?',
+            'returns.pick_sale_none': 'Nė vienas — tik grąžinti į sandėlį', 'returns.pick_sale_none_style': 'Nė vienas',
             'returns.style_no_sale': 'šis kodas apima kelias spalvas/dydžius, o šioje parduotuvėje neseniai parduotos prekės nerasta. Nuskenuokite dydžio etiketę arba įveskite kvito numerį.', 'returns.remaining_of': 'iš',
             'returns.fully_refunded_tag': 'visiškai grąžinta', 'returns.confirm_refund': 'Patvirtinti grąžinimą',
             'returns.select_at_least_one': 'Pažymėkite bent vieną grąžinamą prekę.', 'returns.processing_refund': 'Apdorojama...',
@@ -11057,6 +11061,7 @@
     let recentSalesFetchPromise = null;
     let returnsAutoSaleOff = false;   // cashier backed out of an auto-opened sale: stock-only for the rest of this session
     let returnsAutoOpenedOrder = null; // order_number the scan opened by itself
+    let returnsSalePicker = null;      // { variantIds, sales, hit } while the "which receipt?" list is shown
     let refundOrder = null; // { order_id, order_number, status, ..., items:[{..., selectedQty}] } — order-linked path
     let selectedReturnReason = null; // 'WRONG_SIZE' | 'CHANGED_MIND' | 'DEFECTIVE' | 'OTHER' | null — shared by both paths
 
@@ -11088,6 +11093,7 @@
         recentSalesFetchPromise = null;
         returnsAutoSaleOff = false;
         returnsAutoOpenedOrder = null;
+        returnsSalePicker = null;
         returnsModalOpen = true;
         document.getElementById('returnsStoreLabel').innerText = STORES.find(s => s.id === DEVICE_LOCATION_ID)?.name || t('returns.this_store');
         document.getElementById('returnsOrderInput').value = '';
@@ -11110,6 +11116,7 @@
 
     function closeReturnsModal() {
         returnsModalOpen = false;
+        returnsSalePicker = null;
         returnsQueue = [];
         refundOrder = null;
         refundClientId = null;
@@ -11493,6 +11500,7 @@
         }
 
         const status = document.getElementById('returnsStatus');
+        if (returnsSalePicker) { returnsSalePicker = null; renderReturnsModal(); } // a new scan replaces an open "which receipt?" list
         let hit = findVariantBySku(code);
 
         // The garment's own tag is the source of truth — if it doesn't
@@ -11525,7 +11533,7 @@
         if (!hit && styleMatch && styleMatch.variants.length === 1) hit = { product: styleMatch, variant: styleMatch.variants[0] };
         if ((hit || styleMatch) && !returnsAutoSaleOff && returnsQueue.length === 0 && isOnline) {
             const variantIds = hit ? [hit.variant.id] : styleMatch.variants.map(v => v.id);
-            if (await openMatchingSaleForReturn(variantIds)) return;
+            if (await openMatchingSaleForReturn(variantIds, hit)) return;
         }
         if (!hit && styleMatch) {
             status.innerText = `${code}: ${t('returns.style_no_sale')}`;
@@ -11557,21 +11565,61 @@
         lookupOrderForRefund(code, 'returns.not_recognized_prefix');
     }
 
-    // Opens the newest recent sale at this store that still has one of these
-    // variants unreturned, with that item pre-selected. Returns true if a
-    // sale was opened; false leaves the caller on the stock-only path.
-    async function openMatchingSaleForReturn(variantIds) {
+    // Finds this store's recent sales that still have one of these variants
+    // unreturned. One sale: opens it with the item pre-selected. Several:
+    // lists them (receipt, date, item, price paid, cash/card) so the cashier
+    // picks the one on the customer's receipt — the newest isn't always it,
+    // and the wrong one can mean the wrong amount or wrong payout method.
+    // Returns true if handled; false leaves the caller on the stock-only path.
+    async function openMatchingSaleForReturn(variantIds, hit) {
         const status = document.getElementById('returnsStatus');
         status.innerText = t('common.loading');
         status.style.color = '';
         await ensureRecentSalesQtyMap();
-        const sales = [];
+        const byOrder = new Map(); // order_number -> merged entry (a style code can hit 2 colours on one receipt)
         for (const vid of variantIds) {
-            for (const o of ((recentSalesOrdersMap && recentSalesOrdersMap.get(vid)) || [])) sales.push({ ...o, variantId: vid });
+            for (const o of ((recentSalesOrdersMap && recentSalesOrdersMap.get(vid)) || [])) {
+                const prev = byOrder.get(o.order_number);
+                if (prev) { prev.paid = round2(prev.paid + o.paid); prev.items.push(`${o.colorName} / ${o.size}`); }
+                else byOrder.set(o.order_number, { ...o, items: [`${o.colorName} / ${o.size}`] });
+            }
         }
+        const sales = [...byOrder.values()].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
         if (!sales.length) { status.innerText = ''; return false; }
-        sales.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-        const sale = sales[0];
+        if (sales.length > 1) {
+            returnsSalePicker = { variantIds, sales, hit: hit || null };
+            status.innerText = t('returns.pick_sale_hint');
+            status.style.color = 'var(--warning-text)';
+            renderReturnsModal();
+            return true;
+        }
+        return openSaleForReturn(sales[0], variantIds);
+    }
+
+    async function pickSaleForReturn(j) {
+        const p = returnsSalePicker;
+        if (!p || !p.sales[j]) return;
+        returnsSalePicker = null;
+        await openSaleForReturn(p.sales[j], p.variantIds);
+    }
+
+    // "None of these": the item goes to the stock-only list, and scans stop
+    // opening sales for the rest of this session (same as backing out).
+    function skipSalePickerForReturn() {
+        const p = returnsSalePicker;
+        returnsSalePicker = null;
+        returnsAutoSaleOff = true;
+        if (p && p.hit) handleReturnScan(p.hit.variant.sku);
+        else {
+            renderReturnsModal();
+            const status = document.getElementById('returnsStatus');
+            status.innerText = t('returns.scan_hint');
+            status.style.color = '';
+        }
+    }
+
+    async function openSaleForReturn(sale, variantIds) {
+        const status = document.getElementById('returnsStatus');
         await lookupOrderForRefund(sale.order_number);
         if (!refundOrder) return false; // lookup failed: its message is on the status line
         returnsAutoOpenedOrder = refundOrder.order_number;
@@ -11607,12 +11655,20 @@
             // excluded.
             const map = new Map();
             const orders = new Map();
+            const orderSubtotals = computeOrderSubtotals(data);
             for (const l of data) {
                 if (l.status !== 'COMPLETED' || l.is_refunded) continue;
                 map.set(l.variant_id, (map.get(l.variant_id) || 0) + l.quantity);
                 if (l.order_number) {
                     const list = orders.get(l.variant_id) || [];
-                    if (!list.some(o => o.order_number === l.order_number)) list.push({ order_number: l.order_number, created_at: l.created_at });
+                    // What the customer paid for this line (basket discount
+                    // prorated, same as Daily Sales) and how — shown in the
+                    // sale picker so the cashier can match the receipt.
+                    const paid = round2(Number(l.total_price) - basketDiscountShare(l, orderSubtotals));
+                    const prev = list.find(o => o.order_number === l.order_number);
+                    if (prev) prev.paid = round2(prev.paid + paid);
+                    else list.push({ order_number: l.order_number, created_at: l.created_at, payment_method: l.payment_method,
+                        paid, colorName: l.color_name, size: l.size });
                     orders.set(l.variant_id, list);
                 }
             }
@@ -11633,7 +11689,36 @@
         if (returnsModalOpen && returnsQueue.some(r => r.variantId === variantId)) renderReturnsModal();
     }
 
+    function salePickerHTML(p) {
+        const rows = p.sales.map((o, j) => {
+            const when = new Date(o.created_at).toLocaleString(currentLocale(), { dateStyle: 'short', timeStyle: 'short' });
+            const pm = (o.payment_method || '').toLowerCase();
+            const pmIcon = pm === 'cash' ? 'fa-money-bill-wave' : (pm === 'card' ? 'fa-credit-card' : 'fa-shuffle');
+            return `<button class="btn btn-ghost return-sale-pick" style="display:flex; align-items:center; gap:10px; width:100%; text-align:left; padding:10px 12px;" onclick="pickSaleForReturn(${j})">
+                <div style="flex:1; min-width:0;">
+                    <div style="font-weight:700;">${escapeHtml(o.order_number)}</div>
+                    <div class="muted" style="font-size:0.78rem;">${escapeHtml(when)} · ${escapeHtml(o.items.join(', '))}</div>
+                </div>
+                <div style="text-align:right; white-space:nowrap;">
+                    <div style="font-weight:700;">${money(o.paid)}</div>
+                    <div class="muted" style="font-size:0.78rem;"><i class="fas ${pmIcon}"></i> ${escapeHtml(t('cart.' + pm) || o.payment_method || '')}</div>
+                </div>
+            </button>`;
+        }).join('');
+        const name = p.hit ? `${p.hit.product.name} — ${p.hit.variant.colorName} / ${p.hit.variant.size}` : '';
+        return `<div style="display:flex; flex-direction:column; gap:6px;">
+            <div style="font-weight:600; font-size:0.9rem;">${t('returns.pick_sale_title')}${name ? ` <span class="muted" style="font-weight:400;">${escapeHtml(name)}</span>` : ''}</div>
+            ${rows}
+            <button class="btn btn-ghost" style="font-size:0.8rem; padding:6px 10px;" onclick="skipSalePickerForReturn()">${t(p.hit ? 'returns.pick_sale_none' : 'returns.pick_sale_none_style')}</button>
+        </div>`;
+    }
+
     function renderReturnsModal() {
+        if (returnsSalePicker) {
+            document.getElementById('returnsRows').innerHTML = salePickerHTML(returnsSalePicker);
+            document.getElementById('returnsConfirmBtn').disabled = true;
+            return;
+        }
         document.getElementById('returnsRows').innerHTML = returnsQueue.map((r, i) => {
             const recentQty = recentSalesQtyCache.get(r.variantId);
             // null = still loading or offline/failed lookup — say nothing
