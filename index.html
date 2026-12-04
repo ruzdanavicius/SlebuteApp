@@ -2532,7 +2532,10 @@
             'returns.reason_label': 'Reason (optional)', 'returns.reason_wrong_size': 'Wrong size',
             'returns.reason_changed_mind': 'Changed mind', 'returns.reason_defective': 'Defective',
             'returns.reason_other': 'Other', 'returns.reason_other_placeholder': 'Add a short note (optional)',
-            'returns.different_order': 'Look up a different order', 'returns.remaining_of': 'of',
+            'returns.different_order': 'Look up a different order',
+            'returns.auto_opened_prefix': 'This item was sold on receipt', 'returns.auto_opened_selected': 'It is selected — check and continue. Not this sale? Tap "Look up a different order".',
+            'returns.auto_opened_pick': 'Tick the returned item. Not this sale? Tap "Look up a different order".',
+            'returns.style_no_sale': 'this code covers several colours/sizes and no recent sale was found here. Scan the size label or enter the receipt number.', 'returns.remaining_of': 'of',
             'returns.fully_refunded_tag': 'fully refunded', 'returns.confirm_refund': 'Confirm Refund',
             'returns.select_at_least_one': 'Select at least one item to refund.', 'returns.processing_refund': 'Processing...',
             'returns.refund_success_prefix': 'Refunded', 'returns.order_title_prefix': 'Order', 'returns.status_voided': 'VOIDED',
@@ -2990,7 +2993,10 @@
             'returns.reason_label': 'Priežastis (neprivaloma)', 'returns.reason_wrong_size': 'Netinkamas dydis',
             'returns.reason_changed_mind': 'Persigalvojo', 'returns.reason_defective': 'Su defektu',
             'returns.reason_other': 'Kita', 'returns.reason_other_placeholder': 'Trumpa pastaba (neprivaloma)',
-            'returns.different_order': 'Ieškoti kito užsakymo', 'returns.remaining_of': 'iš',
+            'returns.different_order': 'Ieškoti kito užsakymo',
+            'returns.auto_opened_prefix': 'Ši prekė parduota kvitu', 'returns.auto_opened_selected': 'Ji pažymėta — patikrinkite ir tęskite. Ne tas pardavimas? Spauskite „Ieškoti kito užsakymo“.',
+            'returns.auto_opened_pick': 'Pažymėkite grąžinamą prekę. Ne tas pardavimas? Spauskite „Ieškoti kito užsakymo“.',
+            'returns.style_no_sale': 'šis kodas apima kelias spalvas/dydžius, o šioje parduotuvėje neseniai parduotos prekės nerasta. Nuskenuokite dydžio etiketę arba įveskite kvito numerį.', 'returns.remaining_of': 'iš',
             'returns.fully_refunded_tag': 'visiškai grąžinta', 'returns.confirm_refund': 'Patvirtinti grąžinimą',
             'returns.select_at_least_one': 'Pažymėkite bent vieną grąžinamą prekę.', 'returns.processing_refund': 'Apdorojama...',
             'returns.refund_success_prefix': 'Grąžinta', 'returns.order_title_prefix': 'Užsakymas', 'returns.status_voided': 'ANULIUOTA',
@@ -11049,6 +11055,8 @@
     // sale it came from, so the money side is reversed too (not just stock).
     let recentSalesOrdersMap = null;
     let recentSalesFetchPromise = null;
+    let returnsAutoSaleOff = false;   // cashier backed out of an auto-opened sale: stock-only for the rest of this session
+    let returnsAutoOpenedOrder = null; // order_number the scan opened by itself
     let refundOrder = null; // { order_id, order_number, status, ..., items:[{..., selectedQty}] } — order-linked path
     let selectedReturnReason = null; // 'WRONG_SIZE' | 'CHANGED_MIND' | 'DEFECTIVE' | 'OTHER' | null — shared by both paths
 
@@ -11078,6 +11086,8 @@
         recentSalesQtyMap = null;
         recentSalesOrdersMap = null;
         recentSalesFetchPromise = null;
+        returnsAutoSaleOff = false;
+        returnsAutoOpenedOrder = null;
         returnsModalOpen = true;
         document.getElementById('returnsStoreLabel').innerText = STORES.find(s => s.id === DEVICE_LOCATION_ID)?.name || t('returns.this_store');
         document.getElementById('returnsOrderInput').value = '';
@@ -11132,6 +11142,11 @@
     }
 
     function exitRefundOrderMode() {
+        // Backing out of a sale the scan opened by itself = "not this sale".
+        // Later scans in this session go to the stock-only list (with the
+        // "Sold on receipt" links), so the same sale doesn't pop up again.
+        if (refundOrder && returnsAutoOpenedOrder === refundOrder.order_number) returnsAutoSaleOff = true;
+        returnsAutoOpenedOrder = null;
         refundOrder = null;
         document.getElementById('returnsOrderInput').value = '';
         showBlindReturnsUI();
@@ -11495,6 +11510,29 @@
             hit = findVariantBySku(code);
         }
 
+        // A scanned garment that this store sold recently goes straight to
+        // that sale's refund (newest sale first), so the return is recorded
+        // against the sale: crossed out in Daily Sales, money reversed, the
+        // refund payout screen shown. Before, it landed in the stock-only
+        // list and "Confirm returns" restocked it without touching the sale,
+        // which left the sale counted and the drawer short on a cash refund.
+        // Also covers the style code on the tag (base barcode, shared by all
+        // colours/sizes), which used to fail as "order not found".
+        // Stock-only stays for items with no matching sale, when offline,
+        // when other items are already in the list, or after "Look up a
+        // different order" (see exitRefundOrderMode).
+        const styleMatch = hit ? null : products.find(p => p.base_barcode && p.base_barcode.toLowerCase() === (code || '').trim().toLowerCase());
+        if (!hit && styleMatch && styleMatch.variants.length === 1) hit = { product: styleMatch, variant: styleMatch.variants[0] };
+        if ((hit || styleMatch) && !returnsAutoSaleOff && returnsQueue.length === 0 && isOnline) {
+            const variantIds = hit ? [hit.variant.id] : styleMatch.variants.map(v => v.id);
+            if (await openMatchingSaleForReturn(variantIds)) return;
+        }
+        if (!hit && styleMatch) {
+            status.innerText = `${code}: ${t('returns.style_no_sale')}`;
+            status.style.color = 'var(--danger-color)';
+            return;
+        }
+
         if (hit) {
             const existing = returnsQueue.find(r => r.variantId === hit.variant.id);
             if (existing) { existing.qty++; }
@@ -11517,6 +11555,35 @@
         // plainly rather than implying the scan looked like an order
         // number in the first place.
         lookupOrderForRefund(code, 'returns.not_recognized_prefix');
+    }
+
+    // Opens the newest recent sale at this store that still has one of these
+    // variants unreturned, with that item pre-selected. Returns true if a
+    // sale was opened; false leaves the caller on the stock-only path.
+    async function openMatchingSaleForReturn(variantIds) {
+        const status = document.getElementById('returnsStatus');
+        status.innerText = t('common.loading');
+        status.style.color = '';
+        await ensureRecentSalesQtyMap();
+        const sales = [];
+        for (const vid of variantIds) {
+            for (const o of ((recentSalesOrdersMap && recentSalesOrdersMap.get(vid)) || [])) sales.push({ ...o, variantId: vid });
+        }
+        if (!sales.length) { status.innerText = ''; return false; }
+        sales.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+        const sale = sales[0];
+        await lookupOrderForRefund(sale.order_number);
+        if (!refundOrder) return false; // lookup failed: its message is on the status line
+        returnsAutoOpenedOrder = refundOrder.order_number;
+        // Pre-select the line only when it's unambiguous: one unreturned,
+        // refundable line of the scanned item (a style code can match
+        // several colours on the same receipt; then the cashier ticks it).
+        const lines = refundOrder.items.filter(x => variantIds.includes(x.variant_id) && !x.is_clearance && refundLineRemaining(x) > 0);
+        if (lines.length === 1 && refundStep === 'select') { lines[0].selectedQty = 1; renderRefundOrderView(); }
+        const when = new Date(sale.created_at).toLocaleString(currentLocale(), { dateStyle: 'short', timeStyle: 'short' });
+        status.innerText = `${t('returns.auto_opened_prefix')} ${refundOrder.order_number} (${when}). ${t(lines.length === 1 ? 'returns.auto_opened_selected' : 'returns.auto_opened_pick')}`;
+        status.style.color = 'var(--success-color)';
+        return true;
     }
 
     // Soft, non-blocking sanity check for the blind-restock path only (an
