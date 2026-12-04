@@ -285,6 +285,40 @@
         .reason-chip:hover { border-color: var(--accent-color); }
         .reason-chip.active { background: var(--accent-color); color: white; border-color: var(--accent-color); }
         .reason-chip-label { font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); margin-top: 12px; display: block; }
+        /* Refund payout — the cashier sees ONE big number in the colour of
+           the payment method (cash green, card blue), like the till close's
+           "Expected" figure. Colour is never the only cue: icon + word too. */
+        .refund-strip { display:flex; align-items:center; justify-content:space-between; gap:12px; background:var(--input-bg); border-radius:14px; padding:12px 14px; margin-bottom:12px; flex-wrap:wrap; }
+        .refund-strip .strip-main { font-size:0.9rem; font-weight:700; }
+        .refund-strip .strip-sub { font-size:0.76rem; color:var(--text-secondary); margin-top:2px; }
+        .pay-chip { display:inline-flex; align-items:center; gap:8px; border-radius:999px; padding:8px 14px; font-size:0.85rem; font-weight:700; }
+        .pay-chip.cash, .refund-hero.cash, .refund-split-row.cash { background:var(--success-tint); color:#2F5A41; }
+        .pay-chip.card, .refund-hero.card, .refund-split-row.card { background:#EAF0F8; color:#2E4D7A; }
+        .refund-stats { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:12px 0 0; }
+        .refund-stats .stat-box { padding:14px 16px; }
+        .refund-stats .stat-box.total { background:var(--accent-tint); border-color:transparent; }
+        .refund-stats .stat-box.total .label, .refund-stats .stat-box.total .value { color:var(--accent-color); }
+        .refund-stats .stat-box.total .value { font-size:2rem; font-weight:800; }
+        .refund-stats .value { font-variant-numeric:tabular-nums; }
+        .refund-hero { border:2px solid currentColor; border-radius:18px; padding:24px 20px; display:flex; flex-direction:column; align-items:center; gap:8px; text-align:center; }
+        .refund-hero .hero-label { font-size:1.15rem; font-weight:700; display:flex; align-items:center; gap:10px; }
+        .refund-hero .hero-amount { font-size:4.4rem; line-height:1; font-weight:800; font-variant-numeric:tabular-nums; letter-spacing:-0.02em; }
+        .refund-hero .hero-note { font-size:0.88rem; }
+        .refund-hero .hero-warn { font-size:0.95rem; font-weight:700; color:var(--danger-color); }
+        .refund-split-row { display:flex; align-items:center; gap:14px; border:2px solid currentColor; border-radius:16px; padding:16px 18px; cursor:pointer; margin-bottom:10px; }
+        .refund-split-row input { width:28px; height:28px; flex-shrink:0; accent-color:currentColor; }
+        .refund-split-row .split-text { flex:1; display:flex; flex-direction:column; gap:3px; font-size:0.8rem; }
+        .refund-split-row .split-text b { font-size:1rem; }
+        .refund-split-row .split-amount { font-size:2.8rem; line-height:1; font-weight:800; font-variant-numeric:tabular-nums; }
+        .refund-steps { background:var(--input-bg); border-radius:14px; padding:12px 16px; font-size:0.86rem; line-height:1.7; margin-top:12px; }
+        .refund-till-block { background:var(--warning-bg); color:var(--warning-text); border:2px solid #C9A15A; border-radius:16px; padding:16px; margin-top:12px; display:flex; flex-direction:column; gap:10px; }
+        .refund-till-block .tb-title { font-weight:700; font-size:1rem; }
+        .refund-till-block .tb-body { font-size:0.85rem; line-height:1.5; }
+        .btn-payout { display:flex; align-items:center; justify-content:center; gap:10px; height:64px; font-size:1.1rem; font-weight:700; width:100%; color:#fff; border:none; }
+        .btn-payout.cash { background:var(--success-color); }
+        .btn-payout.card { background:var(--info-color); }
+        .btn-payout:disabled { background:#D9D2D6; color:#5E525A; }
+        .refund-done-icon { width:72px; height:72px; border-radius:50%; background:var(--success-tint); color:var(--success-color); display:flex; align-items:center; justify-content:center; font-size:2rem; margin:0 auto 10px; }
         .category-chip-count { opacity: 0.65; font-weight: 500; font-size: 0.74rem; }
         .category-chip.active .category-chip-count { opacity: 0.85; }
 
@@ -1827,19 +1861,56 @@
 
                 <!-- Order-linked void/refund view -->
                 <div id="refundOrderPanel" class="hidden">
-                    <div id="refundOrderMeta" class="muted" style="font-size:0.8rem; margin-bottom:10px;"></div>
+                    <div id="refundOrderMeta" style="margin-bottom:10px;"></div>
                     <div id="refundLines" style="display:flex; flex-direction:column; gap:8px; max-height:320px; overflow-y:auto;"></div>
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px; gap:10px; flex-wrap:wrap;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px; gap:10px; flex-wrap:wrap;">
                         <button class="btn btn-ghost" style="font-size:0.78rem; padding:8px 10px;" onclick="selectAllRemainingRefundLines()"><i class="fas fa-list-check"></i> <span data-i18n="returns.select_all_remaining">Select all remaining items</span></button>
-                        <div style="font-weight:700;"><span data-i18n="returns.refund_total">Refund total</span>: <span id="refundTotalAmount">€0.00</span></div>
+                        <a href="#" style="font-size:0.82rem;" onclick="event.preventDefault(); exitRefundOrderMode();" data-i18n="returns.different_order">Look up a different order</a>
                     </div>
-                    <p style="margin-top:10px; font-size:0.82rem;"><a href="#" onclick="event.preventDefault(); exitRefundOrderMode();" data-i18n="returns.different_order">Look up a different order</a></p>
+                    <!-- Same shape as the till close: the amount, and how to give it back. -->
+                    <div class="refund-stats">
+                        <div class="stat-box total"><div class="label" data-i18n="refund.to_customer">Refund to customer</div><div class="value" id="refundTotalAmount">€0.00</div></div>
+                        <div class="stat-box"><div class="label" data-i18n="refund.how_label">How to refund</div><div class="value sm" id="refundHowValue">—</div><div class="value-note" id="refundHowNote"></div></div>
+                    </div>
+                    <div id="refundTillBlock" class="refund-till-block hidden">
+                        <div class="tb-title"><i class="fas fa-triangle-exclamation"></i> <span data-i18n="refund.no_till_title">Till is not open</span></div>
+                        <div class="tb-body" data-i18n="refund.no_till_body">Cash can't be refunded while the till is closed — tonight's count wouldn't match. Open the till, then continue.</div>
+                        <button class="btn btn-primary" style="height:52px;" onclick="refundOpenTill()"><i class="fas fa-cash-register"></i> <span data-i18n="refund.open_till">Open till and continue</span></button>
+                    </div>
+                </div>
+
+                <!-- Step 2: pay out. Nothing is recorded until the cashier
+                     taps the payout button — pay first, then tap. -->
+                <div id="refundPayoutPanel" class="hidden">
+                    <div id="refundPayoutBody"></div>
+                    <div class="refund-stats">
+                        <div class="stat-box"><div class="label" data-i18n="refund.customer_paid">Customer paid</div><div class="value sm" id="refundPaidWith">—</div><div class="value-note" id="refundPaidNote"></div></div>
+                        <div class="stat-box"><div class="label" data-i18n="refund.till_expected">Till expected cash</div><div class="value sm" id="refundTillExpected">—</div><div class="value-note" id="refundTillNote"></div></div>
+                    </div>
+                    <button class="btn btn-payout" id="refundPayoutBtn" style="margin-top:16px;" onclick="refundConfirmPayout()"></button>
+                    <p class="muted" style="font-size:0.76rem; text-align:center; margin-top:8px;" data-i18n="refund.pay_first_hint">The refund is recorded only when you tap this button — pay out first, then tap.</p>
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; gap:10px;">
+                        <a href="#" style="font-size:0.88rem; font-weight:600; padding:10px 0; color:var(--accent-color);" onclick="event.preventDefault(); refundBackToSelect();">← <span data-i18n="refund.back_to_items">Back to items</span></a>
+                        <button class="btn btn-ghost hidden" id="refundTerminalFailBtn" style="color:var(--danger-color); border:1px solid var(--danger-color);" onclick="refundTerminalFailed()" data-i18n="refund.terminal_failed">Terminal failed</button>
+                    </div>
+                </div>
+
+                <!-- Step 3: done — stays until the cashier taps Finish. -->
+                <div id="refundDonePanel" class="hidden" style="text-align:center;">
+                    <div class="refund-done-icon"><i class="fas fa-check"></i></div>
+                    <div id="refundDoneSummary" style="font-size:0.95rem;"></div>
+                    <div class="refund-stats" style="text-align:left;">
+                        <div class="stat-box"><div class="label" data-i18n="refund.taken_from_till">Taken from till</div><div class="value sm" id="refundDoneCash">—</div></div>
+                        <div class="stat-box"><div class="label" data-i18n="refund.till_should_have">Till should now have</div><div class="value sm" id="refundDoneTill">—</div></div>
+                    </div>
+                    <button class="btn btn-primary btn-block" style="height:56px; margin-top:16px;" onclick="closeReturnsModal()" data-i18n="refund.finish">Finish</button>
                 </div>
 
                 <!-- Shared reason chips — one tap, used for both the blind
                      restock queue and the order-linked refund above. Backs
                      stock_adjustments.return_reason (rpc_record_stock_adjustment
                      / rpc_refund_order), not the free-text notes field. -->
+                <div id="returnsFooter">
                 <span class="reason-chip-label" data-i18n="returns.reason_label">Reason (optional)</span>
                 <div class="reason-chip-row" id="returnReasonChips">
                     <button type="button" class="reason-chip" data-reason="WRONG_SIZE" onclick="selectReturnReason('WRONG_SIZE')" data-i18n="returns.reason_wrong_size">Wrong size</button>
@@ -1852,6 +1923,7 @@
                 <div style="display:flex; gap:10px; margin-top:18px;">
                     <button class="btn btn-ghost" style="flex:1;" onclick="closeReturnsModal()" data-i18n="common.cancel">Cancel</button>
                     <button class="btn btn-primary" style="flex:1;" id="returnsConfirmBtn" disabled onclick="confirmReturns()"><i class="fas fa-check"></i> <span id="returnsConfirmLabel">Confirm Returns</span></button>
+                </div>
                 </div>
             </div>
         </div>
@@ -2465,6 +2537,57 @@
             'returns.select_at_least_one': 'Select at least one item to refund.', 'returns.processing_refund': 'Processing...',
             'returns.refund_success_prefix': 'Refunded', 'returns.order_title_prefix': 'Order', 'returns.status_voided': 'VOIDED',
             'returns.status_refunded': 'REFUNDED', 'returns.status_completed': 'COMPLETED',
+            'refund.to_customer': 'Refund to customer',
+            'refund.how_label': 'How to refund',
+            'refund.same_way_note': 'The same way the customer paid',
+            'refund.in_cash': 'In cash',
+            'refund.to_card_short': 'To card',
+            'refund.to_gift_card_short': 'To gift card',
+            'refund.receipt': 'Receipt',
+            'refund.paid_with': 'Paid by',
+            'refund.part_refunded_before': 'partly refunded before',
+            'refund.no_till_title': 'Till is not open',
+            'refund.no_till_body': 'Cash can\'t be refunded while the till is closed — tonight\'s count wouldn\'t match. Open the till, then continue.',
+            'refund.open_till': 'Open till and continue',
+            'refund.next_pay_prefix': 'Next — pay out',
+            'refund.step2_of2': 'STEP 2 OF 2',
+            'refund.pay_back_title': 'Pay the customer back',
+            'refund.hand_cash': 'Hand over CASH from the till',
+            'refund.hand_cash_note': 'Count it out and hand it to the customer.',
+            'refund.paid_cash_prefix': 'I paid out',
+            'refund.paid_cash_suffix': 'in cash',
+            'refund.to_card': 'Refund TO THE CARD on the terminal',
+            'refund.to_gift_card': 'Refund to the GIFT CARD',
+            'refund.no_cash': 'Do not give cash',
+            'refund.terminal_steps_title': 'On the card terminal:',
+            'refund.terminal_step1': 'Choose “Refund” (not “Sale”)',
+            'refund.terminal_step2': 'Key in',
+            'refund.terminal_step3': 'Customer taps the same card → wait for “Approved”',
+            'refund.card_done_prefix': 'Terminal approved —',
+            'refund.split_intro': 'Paid mixed — refund in the same proportion, both parts:',
+            'refund.cash_from_till': 'CASH from the till',
+            'refund.to_card_terminal': 'TO THE CARD on the terminal',
+            'refund.tick_handed': 'Tick when handed to the customer',
+            'refund.terminal_short': 'Terminal “Refund” → key in',
+            'refund.tick_both': 'Tick both parts to finish',
+            'refund.all_paid_prefix': 'All paid out',
+            'refund.customer_paid': 'Customer paid',
+            'refund.till_expected': 'Till expected cash',
+            'refund.till_unchanged': 'Unchanged',
+            'refund.till_auto_note': 'Taken off automatically at till close',
+            'refund.cash_word': 'cash',
+            'refund.card_word': 'card',
+            'refund.pay_first_hint': 'The refund is recorded only when you tap this button — pay out first, then tap.',
+            'refund.back_to_items': 'Back to items',
+            'refund.terminal_failed': 'Terminal failed',
+            'refund.terminal_failed_toast': 'Refund NOT recorded — the sale is unchanged. Try again or cancel.',
+            'refund.not_recorded_retry': 'Refund not recorded yet — tap again to retry.',
+            'refund.done_title': 'Refund complete',
+            'refund.paid_out': 'Paid out',
+            'refund.amount_differs': 'Check: the recorded amount differs from what was shown:',
+            'refund.taken_from_till': 'Taken from till',
+            'refund.till_should_have': 'Till should now have',
+            'refund.finish': 'Finish',
             'returns.doesnt_belong_suffix': "isn't part of this order.", 'returns.scanned_selected_prefix': 'Selected',
             'ds.refund_action_title': 'Void / refund this sale',
             'ds.rebalance_action_title': 'Rebalance stock between stores',
@@ -2872,6 +2995,57 @@
             'returns.select_at_least_one': 'Pažymėkite bent vieną grąžinamą prekę.', 'returns.processing_refund': 'Apdorojama...',
             'returns.refund_success_prefix': 'Grąžinta', 'returns.order_title_prefix': 'Užsakymas', 'returns.status_voided': 'ANULIUOTA',
             'returns.status_refunded': 'GRĄŽINTA', 'returns.status_completed': 'UŽBAIGTA',
+            'refund.to_customer': 'Grąžinti klientui',
+            'refund.how_label': 'Kaip grąžinti',
+            'refund.same_way_note': 'Tuo pačiu būdu, kaip mokėjo',
+            'refund.in_cash': 'Grynaisiais',
+            'refund.to_card_short': 'Į kortelę',
+            'refund.to_gift_card_short': 'Į dovanų kortelę',
+            'refund.receipt': 'Kvitas',
+            'refund.paid_with': 'Mokėjo:',
+            'refund.part_refunded_before': 'dalis jau grąžinta',
+            'refund.no_till_title': 'Kasa neatidaryta',
+            'refund.no_till_body': 'Grynųjų grąžinti negalima, kol kasa uždaryta — kitaip vakare kasos suma nesutaps. Atidarykite kasą ir tęskite.',
+            'refund.open_till': 'Atidaryti kasą ir tęsti',
+            'refund.next_pay_prefix': 'Toliau — išmokėti',
+            'refund.step2_of2': '2 ŽINGSNIS IŠ 2',
+            'refund.pay_back_title': 'Grąžinkite pinigus klientui',
+            'refund.hand_cash': 'Atiduokite GRYNAISIAIS iš kasos',
+            'refund.hand_cash_note': 'Suskaičiuokite ir paduokite klientui į rankas.',
+            'refund.paid_cash_prefix': 'Išmokėjau',
+            'refund.paid_cash_suffix': 'grynaisiais',
+            'refund.to_card': 'Grąžinkite Į KORTELĘ per terminalą',
+            'refund.to_gift_card': 'Grąžinama Į DOVANŲ KORTELĘ',
+            'refund.no_cash': 'Grynųjų neduokite',
+            'refund.terminal_steps_title': 'Kortelių terminale:',
+            'refund.terminal_step1': 'Pasirinkite „Grąžinimas“ (ne „Pardavimas“)',
+            'refund.terminal_step2': 'Suveskite',
+            'refund.terminal_step3': 'Klientas priglaudžia tą pačią kortelę → palaukite „Patvirtinta“',
+            'refund.card_done_prefix': 'Terminalas patvirtino —',
+            'refund.split_intro': 'Mokėjo mišriai — grąžinama ta pačia proporcija, abi dalys:',
+            'refund.cash_from_till': 'GRYNAISIAIS iš kasos',
+            'refund.to_card_terminal': 'Į KORTELĘ per terminalą',
+            'refund.tick_handed': 'Pažymėkite, kai atiduosite klientui',
+            'refund.terminal_short': 'Terminale „Grąžinimas“ → suveskite',
+            'refund.tick_both': 'Pažymėkite abi dalis, kad užbaigtumėte',
+            'refund.all_paid_prefix': 'Viskas išmokėta',
+            'refund.customer_paid': 'Klientas mokėjo',
+            'refund.till_expected': 'Kasos laukiama suma',
+            'refund.till_unchanged': 'Nesikeičia',
+            'refund.till_auto_note': 'Uždarant kasą bus atimta savaime',
+            'refund.cash_word': 'grynais',
+            'refund.card_word': 'kortele',
+            'refund.pay_first_hint': 'Grąžinimas užfiksuojamas tik paspaudus šį mygtuką — pirma išmokėkite, tada spauskite.',
+            'refund.back_to_items': 'Atgal prie prekių',
+            'refund.terminal_failed': 'Terminale nepavyko',
+            'refund.terminal_failed_toast': 'Grąžinimas NEužfiksuotas — pardavimas nepakeistas. Bandykite dar kartą arba atšaukite.',
+            'refund.not_recorded_retry': 'Grąžinimas dar neužfiksuotas — spauskite dar kartą.',
+            'refund.done_title': 'Grąžinimas atliktas',
+            'refund.paid_out': 'Išmokėta',
+            'refund.amount_differs': 'Patikrinkite: užfiksuota suma skiriasi nuo rodytos:',
+            'refund.taken_from_till': 'Iš kasos išimta',
+            'refund.till_should_have': 'Kasoje dabar turi būti',
+            'refund.finish': 'Baigti',
             'returns.doesnt_belong_suffix': 'nepriklauso šiam užsakymui.', 'returns.scanned_selected_prefix': 'Pažymėta',
             'ds.refund_action_title': 'Anuliuoti / grąžinti šį pardavimą',
             'ds.rebalance_action_title': 'Perskirstyti prekes tarp parduotuvių',
@@ -10928,6 +11102,8 @@
         returnsModalOpen = false;
         returnsQueue = [];
         refundOrder = null;
+        refundClientId = null;
+        refundStep = 'select';
         recentSalesQtyCache = new Map();
         recentSalesQtyMap = null;
         recentSalesOrdersMap = null;
@@ -10943,6 +11119,7 @@
         document.getElementById('returnsTitle').innerText = t('returns.title');
         document.getElementById('returnsHint').classList.remove('hidden');
         document.getElementById('returnsConfirmLabel').innerText = t('returns.confirm');
+        setRefundStep('select');
     }
 
     function showRefundOrderUI() {
@@ -10951,6 +11128,7 @@
         document.getElementById('refundOrderPanel').classList.remove('hidden');
         document.getElementById('returnsHint').classList.add('hidden');
         document.getElementById('returnsConfirmLabel').innerText = t('returns.confirm_refund');
+        setRefundStep('select');
     }
 
     function exitRefundOrderMode() {
@@ -11013,18 +11191,176 @@
         showRefundOrderUI();
         document.getElementById('returnsTitle').innerText = `${t('returns.order_title_prefix')} ${refundOrder.order_number}`;
         status.innerText = '';
+        refundClientId = null;
+        setRefundStep('select');
         renderRefundOrderView();
+        // Know whether a till is open before the cashier picks items, so a
+        // cash refund is blocked up front rather than at the payout step.
+        await findOpenRegister();
+        if (refundOrder && refundStep === 'select') renderRefundOrderView();
     }
 
     function refundLineRemaining(item) { return item.quantity - item.refunded_quantity; }
 
-    // Client-side estimate only, for the running total shown before
-    // confirming — the authoritative amount is computed server-side in
-    // rpc_refund_order using the same basket-discount ratio.
+    // Mirrors rpc_refund_order's per-line math exactly (round the line to
+    // cents first, then apply the basket-discount ratio and round again), so
+    // the amount the cashier hands over is the amount the server records.
+    function refundMoneyRound(n) { return Math.round((n + (n >= 0 ? 1e-9 : -1e-9)) * 100) / 100; }
     function refundLineEstimate(item) {
+        if (!item.selectedQty) return 0;
         const ratio = refundOrder.subtotal > 0 ? refundOrder.grand_total / refundOrder.subtotal : 1;
-        const unitPricePost = item.total_price / item.quantity;
-        return Math.round(unitPricePost * ratio * item.selectedQty * 100) / 100;
+        const pre = refundMoneyRound((item.total_price / item.quantity) * item.selectedQty);
+        return refundMoneyRound(pre * ratio);
+    }
+
+    /* ---- Refund payout (2026-12-04) ------------------------------------
+       Three steps inside the returns modal: select → pay out → done.
+       Step 2 shows ONE big number per payment method (like the till
+       close's Expected figure) and records nothing until the cashier taps
+       "I paid out €X". Cash/card split mirrors rpc_refund_order:
+       CASH = all cash; SPLIT = original cash part ÷ (cash + card part),
+       the last refund of an order takes the exact cash remainder;
+       CARD / GIFT_CARD = no cash. */
+    let refundStep = 'select';      // 'select' | 'payout' | 'done'
+    let refundClientId = null;      // idempotency key for rpc_refund_order, kept across retries
+    let refundSplitTicks = { cash: false, card: false };
+    let refundTillBefore = null;    // expected cash before this refund (null = unknown)
+    const REFUND_ICON_CASH = '<i class="fas fa-money-bill-wave"></i>';
+    const REFUND_ICON_CARD = '<i class="fas fa-credit-card"></i>';
+
+    function refundBreakdown() {
+        const total = refundMoneyRound(refundOrder.items.reduce((s, it) => s + refundLineEstimate(it), 0));
+        const method = refundOrder.payment_method;
+        let cash = 0;
+        if (method === 'CASH') cash = total;
+        else if (method === 'SPLIT') {
+            const cashPart = Math.max(Number(refundOrder.cash_tendered || 0) - Number(refundOrder.change_due || 0), 0);
+            const cardPart = Number(refundOrder.card_amount || 0);
+            const prior = Number(refundOrder.cash_refunded_so_far || 0);
+            const allAfter = refundOrder.items.every(it => (it.refunded_quantity + (it.selectedQty || 0)) >= it.quantity);
+            cash = allAfter ? Math.max(cashPart - prior, 0)
+                 : (cashPart + cardPart > 0 ? refundMoneyRound(total * cashPart / (cashPart + cardPart)) : 0);
+            cash = Math.min(cash, total, Math.max(cashPart - prior, 0));
+        }
+        cash = refundMoneyRound(cash);
+        return { total, cash, card: refundMoneyRound(total - cash), method };
+    }
+
+    function refundMethodLabel(method) {
+        return t('cart.' + String(method || '').toLowerCase()) || method;
+    }
+
+    function setRefundStep(step) {
+        refundStep = step;
+        const inOrder = !!refundOrder;
+        document.getElementById('refundOrderPanel').classList.toggle('hidden', !inOrder || step !== 'select');
+        document.getElementById('refundPayoutPanel').classList.toggle('hidden', step !== 'payout');
+        document.getElementById('refundDonePanel').classList.toggle('hidden', step !== 'done');
+        document.getElementById('returnsFooter').classList.toggle('hidden', step !== 'select');
+        document.getElementById('returnsStatus').classList.toggle('hidden', step !== 'select');
+    }
+
+    async function refundGoToPayout() {
+        if (!refundOrder || refundOrder.status !== 'COMPLETED') return;
+        const selected = refundOrder.items.filter(it => it.selectedQty > 0);
+        if (selected.some(it => it.is_clearance)) { toast(t('returns.final_sale_blocked'), 'warn'); return; }
+        if (selected.length === 0) { toast(t('returns.select_at_least_one'), 'warn'); return; }
+        const b = refundBreakdown();
+        if (b.cash > 0) {
+            await findOpenRegister();
+            if (!currentRegister) { renderRefundOrderView(); return; }
+        }
+        if (!refundClientId) refundClientId = newClientSaleId();
+        refundSplitTicks = { cash: false, card: false };
+        refundTillBefore = null;
+        setRefundStep('payout');
+        renderRefundPayout();
+        if (b.cash > 0 && currentRegister) {
+            try {
+                const { data, error } = await sb.rpc('rpc_preview_register_close', { p_register_id: currentRegister.id });
+                if (!error && data && refundStep === 'payout') { refundTillBefore = Number(data.expected_cash); renderRefundPayout(); }
+            } catch (e) {}
+        }
+    }
+
+    function renderRefundPayout() {
+        const b = refundBreakdown();
+        const body = document.getElementById('refundPayoutBody');
+        const btn = document.getElementById('refundPayoutBtn');
+        const failBtn = document.getElementById('refundTerminalFailBtn');
+        const head = `<div class="muted" style="font-size:0.75rem; font-weight:600; letter-spacing:0.04em;">${t('refund.step2_of2')}</div>
+            <h3 style="font-family:'Fraunces',serif; font-size:1.5rem; margin:2px 0 14px;">${t('refund.pay_back_title')}</h3>`;
+        if (b.cash > 0 && b.card > 0) {
+            body.innerHTML = head + `
+                <div class="muted" style="font-size:0.82rem; margin:-6px 0 12px;">${t('refund.split_intro')}</div>
+                <label class="refund-split-row cash">
+                    <input type="checkbox" ${refundSplitTicks.cash ? 'checked' : ''} onchange="refundSplitTicks.cash=this.checked; renderRefundPayout();">
+                    <span class="split-text"><b>${REFUND_ICON_CASH} 1. ${t('refund.cash_from_till')}</b>${t('refund.tick_handed')}</span>
+                    <span class="split-amount">${money(b.cash)}</span>
+                </label>
+                <label class="refund-split-row card">
+                    <input type="checkbox" ${refundSplitTicks.card ? 'checked' : ''} onchange="refundSplitTicks.card=this.checked; renderRefundPayout();">
+                    <span class="split-text"><b>${REFUND_ICON_CARD} 2. ${t('refund.to_card_terminal')}</b>${t('refund.terminal_short')} ${b.card.toFixed(2)}</span>
+                    <span class="split-amount">${money(b.card)}</span>
+                </label>`;
+            const both = refundSplitTicks.cash && refundSplitTicks.card;
+            btn.className = 'btn btn-payout cash';
+            btn.disabled = !both;
+            btn.innerHTML = both ? `<i class="fas fa-check"></i> ${t('refund.all_paid_prefix')} ${money(b.total)}` : t('refund.tick_both');
+            failBtn.classList.remove('hidden');
+        } else if (b.cash > 0) {
+            body.innerHTML = head + `
+                <div class="refund-hero cash">
+                    <div class="hero-label">${REFUND_ICON_CASH} ${t('refund.hand_cash')}</div>
+                    <div class="hero-amount">${money(b.cash)}</div>
+                    <div class="hero-note">${t('refund.hand_cash_note')}</div>
+                </div>`;
+            btn.className = 'btn btn-payout cash';
+            btn.disabled = false;
+            btn.innerHTML = `<i class="fas fa-check"></i> ${t('refund.paid_cash_prefix')} ${money(b.cash)} ${t('refund.paid_cash_suffix')}`;
+            failBtn.classList.add('hidden');
+        } else {
+            body.innerHTML = head + `
+                <div class="refund-hero card">
+                    <div class="hero-label">${REFUND_ICON_CARD} ${b.method === 'GIFT_CARD' ? t('refund.to_gift_card') : t('refund.to_card')}</div>
+                    <div class="hero-amount">${money(b.card)}</div>
+                    <div class="hero-warn">${t('refund.no_cash')}</div>
+                </div>
+                ${b.method === 'GIFT_CARD' ? '' : `<div class="refund-steps"><b>${t('refund.terminal_steps_title')}</b><br>1. ${t('refund.terminal_step1')}<br>2. ${t('refund.terminal_step2')} <b>${b.card.toFixed(2)}</b><br>3. ${t('refund.terminal_step3')}</div>`}`;
+            btn.className = 'btn btn-payout card';
+            btn.disabled = false;
+            btn.innerHTML = `<i class="fas fa-check"></i> ${t('refund.card_done_prefix')} ${money(b.card)}`;
+            failBtn.classList.toggle('hidden', b.method === 'GIFT_CARD');
+        }
+        const paidNote = refundOrder.payment_method === 'SPLIT'
+            ? `${money(Math.max(Number(refundOrder.cash_tendered || 0) - Number(refundOrder.change_due || 0), 0))} ${t('refund.cash_word')} + ${money(refundOrder.card_amount || 0)} ${t('refund.card_word')}`
+            : new Date(refundOrder.created_at).toLocaleDateString(currentLocale());
+        document.getElementById('refundPaidWith').innerText = refundMethodLabel(refundOrder.payment_method);
+        document.getElementById('refundPaidNote').innerText = paidNote;
+        const tillEl = document.getElementById('refundTillExpected');
+        const tillNote = document.getElementById('refundTillNote');
+        if (b.cash <= 0) { tillEl.innerText = t('refund.till_unchanged'); tillNote.innerText = ''; }
+        else if (refundTillBefore === null) { tillEl.innerText = `−${money(b.cash)}`; tillNote.innerText = t('refund.till_auto_note'); }
+        else { tillEl.innerText = `${money(refundTillBefore)} → ${money(refundMoneyRound(refundTillBefore - b.cash))}`; tillNote.innerText = t('refund.till_auto_note'); }
+    }
+
+    function refundBackToSelect() {
+        setRefundStep('select');
+        renderRefundOrderView();
+    }
+
+    function refundTerminalFailed() {
+        // Nothing has been recorded yet (pay first, then tap) — so a declined
+        // terminal refund simply leaves the sale untouched.
+        toast(t('refund.terminal_failed_toast'), 'warn');
+        refundBackToSelect();
+    }
+
+    function refundOpenTill() {
+        quickOpenReturnTo = 'refund';
+        document.getElementById('quickOpenHint').innerText = t('quickopen.hint_register');
+        document.getElementById('quickOpenRegisterModal').classList.add('active');
+        prefillOpeningFloat();
     }
 
     function renderRefundOrderView() {
@@ -11032,9 +11368,17 @@
         const notCompleted = refundOrder.status !== 'COMPLETED';
         const statusLabel = t(`returns.status_${refundOrder.status.toLowerCase()}`) || refundOrder.status;
         const dateStr = new Date(refundOrder.created_at).toLocaleString(currentLocale(), { dateStyle: 'medium', timeStyle: 'short' });
+        const pm = refundOrder.payment_method;
+        const chipClass = (pm === 'CASH') ? 'cash' : (pm === 'SPLIT' ? '' : 'card');
+        const chipIcon = pm === 'CASH' ? REFUND_ICON_CASH : (pm === 'SPLIT' ? REFUND_ICON_CASH + REFUND_ICON_CARD : REFUND_ICON_CARD);
+        const priorRefunded = refundOrder.items.reduce((s, it) => s + (it.refunded_quantity || 0), 0);
         document.getElementById('refundOrderMeta').innerHTML = `
-            ${dateStr} · ${t('cart.' + refundOrder.payment_method.toLowerCase()) || refundOrder.payment_method} · ${money(refundOrder.grand_total)}
-            ${notCompleted ? `<br><b style="color:var(--danger-color);">${t('returns.already_reversed_prefix')} ${statusLabel}.</b>` : ''}
+            <div class="refund-strip">
+                <div><div class="strip-main">${t('refund.receipt')} ${escapeHtml(refundOrder.order_number)}</div>
+                <div class="strip-sub">${dateStr} · ${money(refundOrder.grand_total)}${priorRefunded > 0 ? ` · ${t('refund.part_refunded_before')}` : ''}</div></div>
+                <span class="pay-chip ${chipClass}" style="${chipClass ? '' : 'background:var(--card-bg-raised); color:var(--text-primary);'}">${chipIcon} ${t('refund.paid_with')} ${escapeHtml(refundMethodLabel(pm))}</span>
+            </div>
+            ${notCompleted ? `<b style="color:var(--danger-color);">${t('returns.already_reversed_prefix')} ${statusLabel}.</b>` : ''}
         `;
         document.getElementById('refundLines').innerHTML = refundOrder.items.map(it => {
             const remaining = refundLineRemaining(it);
@@ -11056,9 +11400,31 @@
                 <div style="width:64px; text-align:right; font-weight:700;">${money(refundLineEstimate(it))}</div>
             </div>`;
         }).join('');
-        const total = refundOrder.items.reduce((s, it) => s + refundLineEstimate(it), 0);
-        document.getElementById('refundTotalAmount').innerText = money(total);
-        document.getElementById('returnsConfirmBtn').disabled = notCompleted || total <= 0;
+        const b = refundBreakdown();
+        document.getElementById('refundTotalAmount').innerText = money(b.total);
+        const howEl = document.getElementById('refundHowValue');
+        const howNote = document.getElementById('refundHowNote');
+        if (b.total <= 0) {
+            howEl.innerHTML = `${chipIcon} ${escapeHtml(refundMethodLabel(pm))}`;
+            howEl.style.color = '';
+        } else if (b.cash > 0 && b.card > 0) {
+            howEl.innerHTML = `<span style="color:#2F5A41;">${REFUND_ICON_CASH} ${money(b.cash)}</span> + <span style="color:#2E4D7A;">${REFUND_ICON_CARD} ${money(b.card)}</span>`;
+            howEl.style.color = '';
+        } else if (b.cash > 0) {
+            howEl.innerHTML = `${REFUND_ICON_CASH} ${t('refund.in_cash')}`;
+            howEl.style.color = '#2F5A41';
+        } else {
+            howEl.innerHTML = `${REFUND_ICON_CARD} ${pm === 'GIFT_CARD' ? t('refund.to_gift_card_short') : t('refund.to_card_short')}`;
+            howEl.style.color = '#2E4D7A';
+        }
+        howNote.innerText = t('refund.same_way_note');
+        // Cash must come out of an open till — block before the payout step,
+        // not after (the server enforces this too: NO_OPEN_TILL).
+        const tillBlocked = !notCompleted && b.cash > 0 && !currentRegister;
+        document.getElementById('refundTillBlock').classList.toggle('hidden', !tillBlocked);
+        document.getElementById('returnsConfirmBtn').disabled = notCompleted || b.total <= 0 || tillBlocked;
+        document.getElementById('returnsConfirmLabel').innerText = b.total > 0
+            ? `${t('refund.next_pay_prefix')} ${money(b.total)} →` : t('returns.confirm_refund');
     }
 
     function toggleRefundLine(orderItemId) {
@@ -11089,6 +11455,8 @@
         // treated as a mistaken scan and flagged rather than silently
         // starting an unrelated blind restock alongside it.
         if (refundOrder) {
+            // On the payout / done steps the selection is fixed — ignore scans.
+            if (refundStep !== 'select') return;
             const status = document.getElementById('returnsStatus');
             const it = refundOrder.items.find(x => x.sku && x.sku.toLowerCase() === (code || '').toLowerCase());
             if (!it) {
@@ -11256,7 +11624,7 @@
     }
 
     async function confirmReturns() {
-        if (refundOrder) { await confirmOrderRefund(); return; }
+        if (refundOrder) { await refundGoToPayout(); return; }
 
         const btn = document.getElementById('returnsConfirmBtn');
         btn.disabled = true; btn.innerText = t('common.processing');
@@ -11283,7 +11651,13 @@
         }
     }
 
-    async function confirmOrderRefund() {
+    // Step 2's payout button: the cashier has already handed the money over,
+    // so this is the moment the refund is recorded. The same client id is
+    // reused on a retry (network blip, double tap) so the server records it
+    // once (rpc_refund_order p_client_refund_id).
+    let refundPayoutBusy = false;
+    async function refundConfirmPayout() {
+        if (refundPayoutBusy || !refundOrder || refundStep !== 'payout') return;
         const selected = refundOrder.items.filter(it => it.selectedQty > 0);
         // Belt-and-braces: clearance lines are already non-selectable, and the
         // server rejects them too — this just gives a clean message if one
@@ -11291,32 +11665,72 @@
         if (selected.some(it => it.is_clearance)) { toast(t('returns.final_sale_blocked'), 'warn'); return; }
         const items = selected.map(it => ({ order_item_id: it.order_item_id, quantity: it.selectedQty }));
         if (items.length === 0) { toast(t('returns.select_at_least_one'), 'warn'); return; }
+        const shown = refundBreakdown();
 
-        const btn = document.getElementById('returnsConfirmBtn');
-        btn.disabled = true; btn.innerText = t('returns.processing_refund');
+        const btn = document.getElementById('refundPayoutBtn');
+        const btnHtml = btn.innerHTML;
+        refundPayoutBusy = true;
+        btn.disabled = true; btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> ${t('returns.processing_refund')}`;
         const otherNote = selectedReturnReason === 'OTHER'
             ? (document.getElementById('refundReasonOtherInput').value.trim() || null) : null;
 
-        const { data, error } = await sb.rpc('rpc_refund_order', {
-            p_order_id: refundOrder.order_id, p_location_id: DEVICE_LOCATION_ID,
-            p_items: items, p_return_reason: selectedReturnReason, p_reason_notes: otherNote
-        });
+        let data = null, error = null;
+        try {
+            ({ data, error } = await sb.rpc('rpc_refund_order', {
+                p_order_id: refundOrder.order_id, p_location_id: DEVICE_LOCATION_ID,
+                p_items: items, p_return_reason: selectedReturnReason, p_reason_notes: otherNote,
+                p_client_refund_id: refundClientId
+            }));
+        } catch (e) { error = e; }
+        refundPayoutBusy = false;
 
-        btn.disabled = false; btn.innerHTML = `<i class="fas fa-check"></i> <span id="returnsConfirmLabel">${t('returns.confirm_refund')}</span>`;
         if (error) {
-            // Server guards clearance items (FINAL_SALE_NO_RETURN now, and the
-            // older FINAL_SALE_OVERRIDE_REQUIRED before this migration lands).
-            const m = error.message || '';
-            if (m.includes('FINAL_SALE') || m.includes('final-sale clearance')) { toast(t('returns.final_sale_blocked'), 'error'); return; }
-            toast(m, 'error'); return;
+            btn.disabled = false; btn.innerHTML = btnHtml;
+            const m = error.message || String(error);
+            // Server guards clearance items (FINAL_SALE_NO_RETURN).
+            if (m.includes('FINAL_SALE') || m.includes('final-sale clearance')) { toast(t('returns.final_sale_blocked'), 'error'); refundBackToSelect(); return; }
+            if (m.includes('NO_OPEN_TILL')) { currentRegister = null; toast(t('refund.no_till_title'), 'error'); refundBackToSelect(); return; }
+            // Anything else (e.g. network): stay here, the same tap retries safely.
+            toast(`${t('refund.not_recorded_retry')} ${m}`, 'error');
+            return;
         }
 
-        toast(`${t('returns.refund_success_prefix')} ${money(data.refunded_amount)} — ${refundOrder.order_number} (${t('returns.status_' + data.new_status.toLowerCase())})`, 'success');
         for (const it of selected) checkReorderConflict(it.variant_id, DEVICE_LOCATION_ID, it.selectedQty);
-        closeReturnsModal();
-        await loadInventory();
+        renderRefundDone(data, shown);
+        setRefundStep('done');
+        refundClientId = null;
+        // Refresh what the sale changed straight away; the modal itself stays
+        // open on the "done" step until the cashier taps Finish.
+        loadInventory();
         if (document.getElementById('view-dailysales').classList.contains('active')) loadDailySalesDay(dailySalesCurrentDate, true);
         if (document.getElementById('view-register').classList.contains('active')) renderRegisterView();
+    }
+
+    async function renderRefundDone(data, shown) {
+        const total = Number(data.refunded_amount || 0);
+        const cash = Number(data.cash_refunded || 0);
+        const card = Number(data.card_refunded ?? (total - cash));
+        let how;
+        if (cash > 0 && card > 0) how = `<b style="color:#2F5A41;">${money(cash)} ${t('refund.cash_word')}</b> + <b style="color:#2E4D7A;">${money(card)} ${t('refund.card_word')}</b>`;
+        else if (cash > 0) how = `<b style="color:#2F5A41;">${money(cash)} ${t('refund.cash_word')}</b>`;
+        else how = `<b style="color:#2E4D7A;">${money(card)} ${t('refund.card_word')}</b>`;
+        const statusTxt = t('returns.status_' + String(data.new_status || '').toLowerCase()) || data.new_status;
+        // If the server's figure ever differs from what the cashier was shown
+        // (it shouldn't — same formula), say so plainly instead of hiding it.
+        const diff = Math.abs(refundMoneyRound(cash - shown.cash)) >= 0.01 || Math.abs(refundMoneyRound(total - shown.total)) >= 0.01;
+        document.getElementById('refundDoneSummary').innerHTML = `
+            <h3 style="font-family:'Fraunces',serif; font-size:1.5rem; margin-bottom:6px;">${t('refund.done_title')}</h3>
+            <div>${t('refund.paid_out')} ${how} · ${escapeHtml(data.order_number || refundOrder?.order_number || '')}${data.new_status && data.new_status !== 'COMPLETED' ? ` (${escapeHtml(statusTxt)})` : ''}</div>
+            ${diff ? `<div style="margin-top:8px; color:var(--danger-color); font-weight:700;">${t('refund.amount_differs')} ${money(shown.total)} → ${money(total)}</div>` : ''}`;
+        document.getElementById('refundDoneCash').innerText = cash > 0 ? money(cash) : '€0.00';
+        const tillEl = document.getElementById('refundDoneTill');
+        tillEl.innerText = '—';
+        if (currentRegister) {
+            try {
+                const { data: prev, error } = await sb.rpc('rpc_preview_register_close', { p_register_id: currentRegister.id });
+                if (!error && prev) tillEl.innerText = money(Number(prev.expected_cash));
+            } catch (e) {}
+        }
     }
 
     // Shortcut from a Daily Sales row straight into the refund flow above —
@@ -11925,6 +12339,10 @@
         await findOpenRegister();
         if (quickOpenReturnTo === 'register') {
             renderRegisterView(); // just show the now-open shift
+        } else if (quickOpenReturnTo === 'refund') {
+            // Opened from the refund's "till is not open" block — carry on to
+            // the payout step with the till now open.
+            if (refundOrder && returnsModalOpen) { renderRefundOrderView(); refundGoToPayout(); }
         } else {
             checkout(); // resume the sale that was waiting on the shift
         }
@@ -15414,7 +15832,7 @@ ${qrBlock}${field(skuT.g, qrColX, skuT.y)}${field(colourT.g, qrColX, colourT.y)}
 
         let returnStart = 0;
         hook('openReturnsModal', () => { returnStart = performance.now(); track('return_start'); });
-        hook('confirmOrderRefund', null, () => track('return_confirm', {}, { flow: 'return', ms: returnStart ? Math.round(performance.now() - returnStart) : null }));
+        hook('refundConfirmPayout', null, () => track('return_confirm', {}, { flow: 'return', ms: returnStart ? Math.round(performance.now() - returnStart) : null }));
 
         hook('toast', (a) => track('toast', { type: a[1] || 'info', msg: String(a[0] || '').slice(0, 120) }));
     })();
