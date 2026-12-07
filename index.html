@@ -830,6 +830,57 @@
         .ds-wrap { max-width: 1480px; }
         .ds-sold-table th, .ds-sold-table td { white-space: nowrap; }
         .ds-sold-table td.ds-item-cell { white-space: normal; min-width: 160px; }
+        /* Daily Sales › Kasa (admin only): every cash in/out of the day's till. */
+        .ds-mode-tabs { max-width: 460px; margin: 0 0 14px; }
+        .ds-mode-tabs .pay-tab { font-size: 0.85rem; padding: 11px 6px; }
+        .till-layout { display:flex; flex-wrap:wrap; gap:18px; align-items:flex-start; }
+        .till-main { flex: 999 1 560px; min-width: 0; }
+        .till-side { flex: 1 1 260px; min-width: 240px; }
+        .till-shift-head { font-size: 0.85rem; color: var(--text-secondary); margin: 4px 0 10px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+        .till-shift-head b { color: var(--text-primary); }
+        .till-tiles { display:grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap:12px; margin-bottom: 12px; }
+        .till-tile { background: var(--card-bg); border: var(--glass-border); border-radius: 14px; padding: 14px 16px; }
+        .till-tile .label { font-size: 0.78rem; color: var(--text-secondary); font-weight:600; }
+        .till-tile .value { font-size: 1.5rem; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+        .till-tile.diff-ok .value { color: var(--success-color); }
+        .till-tile.diff-warn { background: var(--warning-bg); border: 2px solid #E2C48C; }
+        .till-tile.diff-warn .label, .till-tile.diff-warn .value { color: var(--warning-text); }
+        .till-tile.diff-bad { background: var(--danger-tint); border: 2px solid var(--danger-color); }
+        .till-tile.diff-bad .label, .till-tile.diff-bad .value { color: #8A2E2E; }
+        .till-ledger { background: var(--accent-tint); border-radius: 10px; padding: 10px 14px; font-size: 0.85rem; line-height:1.6; margin-bottom: 12px; font-variant-numeric: tabular-nums; }
+        .till-hint { background: var(--warning-bg); border: 1px solid #E8CF9F; color: #5E3F12; border-radius: 12px; padding: 12px 14px; font-size: 0.85rem; line-height:1.45; margin-bottom: 12px; display:flex; gap:10px; }
+        .till-hint i { color: var(--warning-text); margin-top: 2px; }
+        .till-row { display:flex; align-items:center; gap:12px; padding: 10px 0; border-bottom: 1px solid rgba(36,22,30,0.07); font-size: 0.88rem; }
+        .till-row:last-child { border-bottom: none; }
+        .till-row .t-time { width: 52px; flex-shrink:0; color: var(--text-secondary); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+        .till-row .t-type { width: 128px; flex-shrink:0; }
+        .till-row .t-reason { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .till-row .t-reason.wrap { white-space: normal; }
+        .till-row .t-who { width: 80px; flex-shrink:0; color: var(--text-secondary); font-size: 0.8rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .till-row .t-amt { width: 100px; flex-shrink:0; text-align:right; font-weight:700; font-variant-numeric: tabular-nums; }
+        .till-pill { display:inline-block; font-size: 0.72rem; font-weight:700; padding: 4px 9px; border-radius: 999px; background: rgba(36,22,30,0.06); color: var(--text-secondary); }
+        .till-pill.in { background: var(--success-tint); color: var(--success-color); }
+        .till-pill.out { background: var(--danger-tint); color: var(--danger-color); }
+        .till-amt-in { color: var(--success-color); } .till-amt-out { color: var(--danger-color); }
+        .till-orders { background: rgba(36,22,30,0.025); border-radius: 10px; padding: 4px 12px; margin: 0 0 6px 64px; }
+        .till-orders .till-row { font-size: 0.82rem; padding: 7px 0; }
+        .till-orders .muted-row { opacity: 0.55; }
+        .till-link { background:none; border:none; color: var(--accent-color); font-weight:600; cursor:pointer; padding: 0 4px; font-size: 0.8rem; }
+        .till-review { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+        .till-review label { flex-basis:100%; font-size: 0.85rem; font-weight:700; }
+        .till-review .form-input { flex: 1 1 240px; min-height: 44px; }
+        .till-side-row { display:flex; justify-content:space-between; align-items:center; width:100%; padding: 11px 4px; border:none; border-bottom: 1px solid rgba(36,22,30,0.07); background:none; font: inherit; font-size: 0.88rem; cursor:pointer; color: var(--text-primary); font-variant-numeric: tabular-nums; min-height: 44px; }
+        .till-side-row.current { background: var(--accent-tint); font-weight: 700; }
+        @media (max-width: 700px) {
+            .till-tiles { grid-template-columns: repeat(2, minmax(0,1fr)); }
+            .till-tiles .till-tile.diff { grid-column: 1 / -1; order: -1; }
+            .till-row { flex-wrap: wrap; gap: 4px 10px; }
+            .till-row .t-type { width: auto; }
+            .till-row .t-reason { flex-basis: 100%; order: 5; white-space: normal; font-size: 0.82rem; color: var(--text-secondary); }
+            .till-row .t-who { order: 6; width: auto; }
+            .till-row .t-amt { margin-left: auto; width: auto; }
+            .till-orders { margin-left: 0; }
+        }
         .stat-box .value.sm { font-size: 1.1rem; }
         .stat-box .value-note { font-size: 0.68rem; color: var(--text-secondary); margin-top: 4px; font-weight: 400; }
         .sale-line-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
@@ -1488,6 +1539,13 @@
                             <span id="dailySalesLiveDot" class="live-dot hidden" title="Live — updates automatically" data-i18n-title="common.live_updates"></span>
                         </div>
                         <button class="btn btn-primary btn-sm" onclick="quickCloseShiftFromDailySales()"><i class="fas fa-lock"></i> <span data-i18n="ds.close_shift">Close Shift</span></button>
+                    </div>
+                </div>
+                <!-- Admin-only switch to the till's cash in/out view. Hidden for every other role. -->
+                <div class="ds-wrap" id="dsModeTabsWrap" style="overflow:visible; padding-bottom:0; flex:0 0 auto;">
+                    <div class="payment-tabs ds-mode-tabs hidden" id="dsModeTabs">
+                        <div class="pay-tab active" id="dsModeSales" role="button" tabindex="0" onclick="setDailySalesMode('sales')" data-i18n="ds.mode_sales">Sales</div>
+                        <div class="pay-tab" id="dsModeTill" role="button" tabindex="0" onclick="setDailySalesMode('till')" data-i18n="ds.mode_till">Till · cash in/out</div>
                     </div>
                 </div>
                 <div class="ds-wrap" id="dailySalesWrap"></div>
@@ -2718,6 +2776,24 @@
             'req.scan_in': 'Scan In', 'req.admin_cancel': 'Admin cancel',
             'req.status_pending': 'Pending', 'req.status_accepted': 'Accepted', 'req.status_in_transit': 'In Transit',
             'req.status_completed': 'Completed', 'req.status_cancelled': 'Cancelled',
+            'ds.mode_sales': 'Sales', 'ds.mode_till': 'Till · cash in/out',
+            'till.no_shift': 'The till was not opened on this day.', 'till.shift': 'Shift', 'till.status_open': 'Open — live',
+            'till.expected': 'Should be in till', 'till.counted': 'Counted at close', 'till.difference': 'Difference',
+            'till.short': 'Short', 'till.over': 'Over', 'till.match': 'Matches', 'till.not_closed': 'Not closed yet',
+            'till.ledger_float': 'opening', 'till.ledger_sales': 'cash sales', 'till.ledger_in': 'cash in', 'till.ledger_out': 'cash out',
+            'till.ledger_incl_refunds': 'incl. refunds', 'till.movements': 'All cash movements', 'till.entries': 'entries',
+            'till.row_open': 'Opened', 'till.row_close': 'Closed', 'till.row_sales': 'Sales', 'till.row_in': 'Cash in', 'till.row_out': 'Cash out',
+            'till.row_refund': 'Refund', 'till.row_refund_fix': 'Refund correction', 'till.float_label': 'Opening float', 'till.counted_label': 'Counted',
+            'till.cash_receipts': 'Cash receipts: {n}', 'till.show': 'show', 'till.hide': 'hide',
+            'till.changed_after_close': 'voided/refunded after close — counted at close', 'till.not_counted': 'voided — not counted',
+            'till.hint_title': 'Possible cause',
+            'till.hint_in_as_out': 'If the cash in at {time} ({reason}, {amt}) was really a cash out, the difference would be {alt}.',
+            'till.hint_out_as_in': 'If the cash out at {time} ({reason}, {amt}) was really a cash in, the difference would be {alt}.',
+            'till.hint_equal': 'The difference equals the {time} entry ({amt}) — possibly forgotten or entered twice.',
+            'till.review_label': 'Owner note on this difference', 'till.review_placeholder': 'e.g. €450 taken to the safe, entered as cash in',
+            'till.review_btn': 'Mark reviewed', 'till.reviewed': 'Reviewed', 'till.edit': 'Edit',
+            'till.unreviewed_title': 'Unreviewed differences', 'till.unreviewed_sub': 'this store · last 90 days',
+            'till.unreviewed_none': 'None — every difference is reviewed.', 'till.unreviewed_total': 'Total', 'till.next_day': 'next day',
             'ds.no_sales': 'No sales recorded this day.', 'ds.total_revenue': 'Total Revenue', 'ds.orders': 'Sales',
             'ds.discounts_given': 'Discounts Given', 'ds.items_sold': 'Items Sold', 'ds.voided_excluded': 'voided/refunded, excluded from totals',
             'ds.no_items_sold': 'No items sold.', 'ds.col_time': 'Time', 'ds.col_item': 'Item', 'ds.col_color': 'Color',
@@ -3179,6 +3255,24 @@
             'req.scan_in': 'Nusk. gavimą', 'req.admin_cancel': 'Administratoriaus atšaukimas',
             'req.status_pending': 'Laukiama', 'req.status_accepted': 'Priimta', 'req.status_in_transit': 'Pakeliui',
             'req.status_completed': 'Užbaigta', 'req.status_cancelled': 'Atšaukta',
+            'ds.mode_sales': 'Pardavimai', 'ds.mode_till': 'Kasa · pinigų judėjimas',
+            'till.no_shift': 'Šią dieną kasa nebuvo atidaryta.', 'till.shift': 'Pamaina', 'till.status_open': 'Atidaryta — gyvai',
+            'till.expected': 'Turėtų būti kasoje', 'till.counted': 'Suskaičiuota uždarant', 'till.difference': 'Skirtumas',
+            'till.short': 'Trūksta', 'till.over': 'Perteklius', 'till.match': 'Sutampa', 'till.not_closed': 'Dar neuždaryta',
+            'till.ledger_float': 'pradinis likutis', 'till.ledger_sales': 'grynieji pardavimai', 'till.ledger_in': 'įnešta', 'till.ledger_out': 'išimta',
+            'till.ledger_incl_refunds': 'įsk. grąžinimus', 'till.movements': 'Visi kasos judėjimai', 'till.entries': 'įrašai',
+            'till.row_open': 'Atidaryta', 'till.row_close': 'Uždaryta', 'till.row_sales': 'Pardavimai', 'till.row_in': 'Įnešimas', 'till.row_out': 'Išėmimas',
+            'till.row_refund': 'Grąžinimas', 'till.row_refund_fix': 'Grąžinimo korekcija', 'till.float_label': 'Pradinis likutis', 'till.counted_label': 'Suskaičiuota',
+            'till.cash_receipts': 'Grynųjų čekių: {n}', 'till.show': 'rodyti', 'till.hide': 'slėpti',
+            'till.changed_after_close': 'anuliuota / grąžinta po uždarymo — uždarant įskaičiuota', 'till.not_counted': 'anuliuota — neįskaičiuota',
+            'till.hint_title': 'Galima priežastis',
+            'till.hint_in_as_out': 'Jei {time} įnešimas („{reason}“, {amt}) iš tikrųjų buvo išėmimas, skirtumas būtų {alt}.',
+            'till.hint_out_as_in': 'Jei {time} išėmimas („{reason}“, {amt}) iš tikrųjų buvo įnešimas, skirtumas būtų {alt}.',
+            'till.hint_equal': 'Skirtumas lygus {time} įrašo sumai ({amt}) — gal įrašas pamirštas arba įvestas dukart.',
+            'till.review_label': 'Savininko pastaba prie skirtumo', 'till.review_placeholder': 'pvz. 450 € išimta į seifą, įvesta kaip įnešimas',
+            'till.review_btn': 'Pažymėti peržiūrėta', 'till.reviewed': 'Peržiūrėta', 'till.edit': 'Keisti',
+            'till.unreviewed_title': 'Neperžiūrėti skirtumai', 'till.unreviewed_sub': 'ši parduotuvė · paskutinės 90 d.',
+            'till.unreviewed_none': 'Nėra — visi skirtumai peržiūrėti.', 'till.unreviewed_total': 'Iš viso', 'till.next_day': 'kitą dieną',
             'ds.no_sales': 'Šią dieną pardavimų neužfiksuota.', 'ds.total_revenue': 'Bendros pajamos', 'ds.orders': 'Pardavimai',
             'ds.discounts_given': 'Suteiktos nuolaidos', 'ds.items_sold': 'Parduota prekių', 'ds.voided_excluded': 'anuliuota/grąžinta, neįtraukta į sumas',
             'ds.no_items_sold': 'Prekių neparduota.', 'ds.col_time': 'Laikas', 'ds.col_item': 'Prekė', 'ds.col_color': 'Spalva',
@@ -12807,6 +12901,9 @@
         const sel = document.getElementById('dailySalesLocation');
         const isAdmin = PROFILE && PROFILE.role === 'admin';
         sel.classList.toggle('hidden', !isAdmin || STORES.length < 2);
+        // Kasa switch: admin only. Any other role always sees plain Sales.
+        document.getElementById('dsModeTabs').classList.toggle('hidden', !isAdmin);
+        if (!isAdmin) dailySalesMode = 'sales';
         if (isAdmin && sel.options.length !== STORES.length) {
             const keep = sel.value || String(DEVICE_LOCATION_ID);
             sel.innerHTML = STORES.map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
@@ -12847,6 +12944,12 @@
         document.getElementById('dailySalesNextBtn').disabled = isToday;
         document.getElementById('dailySalesLiveDot').classList.toggle('hidden', !isToday);
 
+        // Admin's Kasa view: same store + day controls, different content.
+        if (dailySalesMode === 'till' && PROFILE && PROFILE.role === 'admin') {
+            ++dailySalesReqSeq; // drop any in-flight Sales answer for this view
+            return loadTillDay(dateStr, silent);
+        }
+
         const wrap = document.getElementById('dailySalesWrap');
         const locId = dailySalesLocationId();
         const key = `${locId}|${dateStr}`;
@@ -12883,6 +12986,232 @@
         }
         renderDailySalesContent(fresh.summary, fresh.lines, fresh.returns);
         prefetchDailySalesDay(locId, dateStr, -1);
+    }
+
+    /* ---------- Daily Sales › Kasa (admin only, read-only) ----------
+       Every cash in/out of the chosen store's till(s) on the chosen day:
+       opening float, cash sales, cash in, cash out (refunds included), close
+       count and difference — plus the owner's "reviewed" note. Reads only
+       rpc_get_till_day (admin-checked server-side); the cashier's own Kasa
+       tab and money in/out flow are not touched. */
+    let dailySalesMode = 'sales';
+    let tillReqSeq = 0;
+    let tillDayData = null;
+    const tillOpenOrders = new Set();   // register ids whose receipt list is expanded
+    const tillEditingReview = new Set(); // register ids whose reviewed note is being edited
+
+    function setDailySalesMode(mode) {
+        if (!(PROFILE && PROFILE.role === 'admin')) mode = 'sales';
+        dailySalesMode = mode;
+        document.getElementById('dsModeSales').classList.toggle('active', mode === 'sales');
+        document.getElementById('dsModeTill').classList.toggle('active', mode === 'till');
+        loadDailySalesDay(document.getElementById('dailySalesDate').value || todayDateStr());
+    }
+
+    function tillFmt(key, vars) {
+        return t(key).replace(/\{(\w+)\}/g, (m, k) => (vars && vars[k] != null) ? vars[k] : m);
+    }
+    function tillTime(ts, dateStr) {
+        if (!ts) return '—';
+        const s = new Date(ts).toLocaleTimeString(currentLocale(), { hour: '2-digit', minute: '2-digit' });
+        return localDateStr(ts) !== dateStr ? `${s} <span class="muted" style="font-size:0.7rem;">(${t('till.next_day')})</span>` : s;
+    }
+    function tillFirstName(n) { return escapeHtml((n || '—').split(' ')[0]); }
+    function tillSigned(n) {
+        const v = Number(n || 0);
+        return (v > 0.004 ? '+' : v < -0.004 ? '−' : '') + money(Math.abs(v));
+    }
+
+    async function loadTillDay(dateStr, silent = false) {
+        const wrap = document.getElementById('dailySalesWrap');
+        const locId = dailySalesLocationId();
+        const reqId = ++tillReqSeq;
+        if (!silent || !tillDayData) wrap.innerHTML = `<div class="empty-state"><i class="fas fa-spinner fa-spin"></i>${t('common.loading')}</div>`;
+        const { data, error } = await sb.rpc('rpc_get_till_day', { p_location_id: locId, p_date: dateStr });
+        if (reqId !== tillReqSeq || dailySalesMode !== 'till') return; // moved on meanwhile
+        if (error) {
+            wrap.innerHTML = `<div class="empty-state"><i class="fas fa-triangle-exclamation"></i>${escapeHtml(error.message)}</div>`;
+            return;
+        }
+        tillDayData = data;
+        renderTillDay();
+    }
+
+    // "Possible cause" hints — display only, never changes any figure.
+    function tillHints(shift, dateStr) {
+        const diff = Number(shift.difference || 0);
+        if (shift.status !== 'CLOSED' || Math.abs(diff) < 0.01) return [];
+        const out = [];
+        for (const m of shift.movements || []) {
+            const a = Number(m.amount || 0);
+            if (/^Refund/.test(m.reason || '')) continue;
+            const vars = { time: tillTime(m.created_at, dateStr), reason: escapeHtml(m.reason || ''), amt: money(a) };
+            if (Math.abs(Math.abs(diff) - a) < 0.01) {
+                out.push(tillFmt('till.hint_equal', vars));
+            } else {
+                const alt = m.type === 'CASH_IN' ? diff + 2 * a : diff - 2 * a; // entered in the wrong direction
+                if (Math.abs(alt) < Math.abs(diff) * 0.5) out.push(tillFmt(m.type === 'CASH_IN' ? 'till.hint_in_as_out' : 'till.hint_out_as_in', { ...vars, alt: `<b>${tillSigned(alt)}</b>` }));
+            }
+            if (out.length >= 2) break;
+        }
+        return out;
+    }
+
+    function renderTillShift(s, dateStr, showHead) {
+        const closed = s.status === 'CLOSED';
+        const diff = Number(s.difference || 0);
+        const absD = Math.abs(diff);
+        const diffCls = !closed ? '' : absD < 0.01 ? 'diff-ok' : absD <= 10 ? 'diff-warn' : 'diff-bad';
+        const diffWord = !closed ? t('till.not_closed') : absD < 0.01 ? t('till.match') : diff < 0 ? t('till.short') : t('till.over');
+
+        const orders = s.orders || [];
+        const counted = orders.filter(o => o.status === 'COMPLETED' || o.changed_after_close);
+        const refundOut = (s.movements || []).filter(m => m.type === 'CASH_OUT' && /^Refund/.test(m.reason || ''))
+            .reduce((a, m) => a + Number(m.amount || 0), 0);
+
+        const head = `<div class="till-shift-head">
+            ${showHead ? `<b>${t('till.shift')} #${s.register_id}</b> ·` : ''}
+            ${tillTime(s.opened_at, dateStr)}–${closed ? tillTime(s.closed_at, dateStr) : '…'} ·
+            <b>${tillFirstName(s.opened_by)}</b>${closed && s.closed_by && s.closed_by !== s.opened_by ? ` → <b>${tillFirstName(s.closed_by)}</b>` : ''}
+            ${!closed ? `<span class="badge-status">${t('till.status_open')}</span>` : ''}
+        </div>`;
+
+        const tiles = `<div class="till-tiles">
+            <div class="till-tile"><div class="label">${t('till.expected')}</div><div class="value">${money(s.expected_cash)}</div></div>
+            <div class="till-tile"><div class="label">${t('till.counted')}</div><div class="value">${closed ? money(s.closing_cash_counted) : '—'}</div></div>
+            <div class="till-tile diff ${diffCls}"><div class="label">${t('till.difference')} · ${diffWord}</div><div class="value">${closed ? tillSigned(diff) : '—'}</div></div>
+        </div>`;
+
+        const ledger = `<div class="till-ledger">
+            <b>${money(s.opening_float)}</b> ${t('till.ledger_float')}
+            + <b>${money(s.cash_sales)}</b> ${t('till.ledger_sales')}
+            + <b>${money(s.cash_in)}</b> ${t('till.ledger_in')}
+            − <b>${money(s.cash_out)}</b> ${t('till.ledger_out')}${refundOut > 0.004 ? ` (${t('till.ledger_incl_refunds')} ${money(refundOut)})` : ''}
+            = <b>${money(s.expected_cash)}</b>
+        </div>`;
+
+        const hints = tillHints(s, dateStr).map(h => `<div class="till-hint"><i class="fas fa-triangle-exclamation"></i><div><b>${t('till.hint_title')}:</b> ${h}</div></div>`).join('');
+
+        const row = (time, pillCls, type, reason, who, amt, amtCls, reasonCls) => `
+            <div class="till-row">
+                <div class="t-time">${time}</div>
+                <div class="t-type"><span class="till-pill ${pillCls}">${type}</span></div>
+                <div class="t-reason ${reasonCls || ''}">${reason}</div>
+                <div class="t-who">${who}</div>
+                <div class="t-amt ${amtCls || ''}">${amt}</div>
+            </div>`;
+
+        const isOpenList = tillOpenOrders.has(s.register_id);
+        const orderList = isOpenList && orders.length ? `<div class="till-orders">${orders.map(o => {
+            const isCounted = o.status === 'COMPLETED' || o.changed_after_close;
+            const note = o.changed_after_close ? ` · <span class="muted">${t('till.changed_after_close')}</span>`
+                : !isCounted ? ` · <span class="muted">${t('till.not_counted')}</span>` : '';
+            return `<div class="till-row${isCounted ? '' : ' muted-row'}">
+                <div class="t-time">${tillTime(o.created_at, dateStr)}</div>
+                <div class="t-reason wrap">${escapeHtml(o.order_number || '')} <span class="muted">${escapeHtml(o.payment_method || '')}</span>${note}</div>
+                <div class="t-amt ${isCounted ? 'till-amt-in' : ''}">${isCounted ? '+' : ''}${money(o.cash)}</div>
+            </div>`; }).join('')}</div>` : '';
+
+        const firstT = counted.length ? counted[0].created_at : null;
+        const lastT = counted.length ? counted[counted.length - 1].created_at : null;
+        const rows = [
+            row(tillTime(s.opened_at, dateStr), '', t('till.row_open'), t('till.float_label'), tillFirstName(s.opened_by), money(s.opening_float)),
+            row(firstT ? `${tillTime(firstT, dateStr)}` : '—', 'in', t('till.row_sales'),
+                `${tillFmt('till.cash_receipts', { n: counted.length })}${firstT && lastT !== firstT ? ` <span class="muted">· ${tillTime(firstT, dateStr)}–${tillTime(lastT, dateStr)}</span>` : ''}
+                 ${orders.length ? `<button class="till-link" onclick="toggleTillOrders(${Number(s.register_id)})">${isOpenList ? t('till.hide') : t('till.show')}</button>` : ''}`,
+                '', tillSigned(s.cash_sales), 'till-amt-in', 'wrap') + orderList,
+            ...(s.movements || []).map(m => {
+                const isIn = m.type === 'CASH_IN';
+                const reason = m.reason || '';
+                const label = /^Refund correction/.test(reason) ? t('till.row_refund_fix') : /^Refund/.test(reason) ? t('till.row_refund') : isIn ? t('till.row_in') : t('till.row_out');
+                return row(tillTime(m.created_at, dateStr), isIn ? 'in' : 'out', label, escapeHtml(reason), tillFirstName(m.who),
+                    `${isIn ? '+' : '−'}${money(m.amount)}`, isIn ? 'till-amt-in' : 'till-amt-out');
+            }),
+            closed ? row(tillTime(s.closed_at, dateStr), '', t('till.row_close'), t('till.counted_label'), tillFirstName(s.closed_by), money(s.closing_cash_counted)) : ''
+        ].join('');
+        const entryCount = 2 + (s.movements || []).length + (closed ? 1 : 0);
+
+        let review = '';
+        if (closed && absD >= 0.01) {
+            const r = s.review;
+            const rid = Number(s.register_id);
+            if (r && !tillEditingReview.has(rid)) {
+                review = `<div class="section-card" style="padding:14px 16px;">
+                    <div style="display:flex; gap:10px; align-items:flex-start; justify-content:space-between; flex-wrap:wrap;">
+                        <div style="font-size:0.85rem;"><i class="fas fa-check" style="color:var(--success-color);"></i>
+                            <b>${t('till.reviewed')}</b> <span class="muted">${new Date(r.reviewed_at).toLocaleDateString(currentLocale())} · ${tillFirstName(r.reviewed_by)}</span>
+                            ${r.note ? `<div style="margin-top:4px;">${escapeHtml(r.note)}</div>` : ''}</div>
+                        <button class="btn btn-ghost btn-sm" onclick="editTillReview(${rid})">${t('till.edit')}</button>
+                    </div></div>`;
+            } else {
+                review = `<div class="section-card" style="padding:14px 16px;"><div class="till-review">
+                    <label for="tillReviewNote${rid}">${t('till.review_label')}</label>
+                    <input id="tillReviewNote${rid}" class="form-input" maxlength="500" placeholder="${escapeHtml(t('till.review_placeholder'))}" value="${escapeHtml(r?.note || '')}">
+                    <button class="btn btn-primary" style="min-height:44px;" onclick="reviewTillShift(${rid})"><i class="fas fa-check"></i> ${t('till.review_btn')}</button>
+                </div></div>`;
+            }
+        }
+
+        return `${head}${tiles}${ledger}${hints}
+            <div class="section-card" style="padding:6px 16px 8px;">
+                <h3 style="display:flex; justify-content:space-between; margin:10px 0 4px;">${t('till.movements')} <span class="muted" style="font-weight:400; font-size:0.8rem;">${entryCount} ${t('till.entries')}</span></h3>
+                ${rows}
+            </div>
+            ${review}`;
+    }
+
+    function renderTillDay() {
+        const wrap = document.getElementById('dailySalesWrap');
+        const d = tillDayData;
+        if (!d) return;
+        const dateStr = String(d.date);
+        const shifts = d.shifts || [];
+        const main = shifts.length
+            ? shifts.map(s => renderTillShift(s, dateStr, shifts.length > 1)).join('<div style="height:14px;"></div>')
+            : `<div class="empty-state"><i class="fas fa-cash-register"></i>${t('till.no_shift')}</div>`;
+
+        const un = d.unreviewed || [];
+        const total = un.reduce((a, u) => a + Number(u.difference || 0), 0);
+        const side = `<div class="section-card" style="padding:14px 16px;">
+            <h3 style="margin-bottom:2px;">${t('till.unreviewed_title')}</h3>
+            <div class="muted" style="font-size:0.78rem; margin-bottom:8px;">${t('till.unreviewed_sub')}</div>
+            ${un.length ? un.map(u => {
+                const v = Number(u.difference || 0);
+                const color = Math.abs(v) <= 10 ? 'var(--warning-text)' : '#8A2E2E';
+                return `<button class="till-side-row${String(u.date) === dateStr ? ' current' : ''}" onclick="goToTillDate('${escapeHtml(String(u.date))}')">
+                    <span>${escapeHtml(String(u.date))}</span><b style="color:${color};">${tillSigned(v)}</b></button>`;
+            }).join('') + `<div style="display:flex; justify-content:space-between; padding:10px 4px 2px; font-size:0.85rem;"><span class="muted">${t('till.unreviewed_total')}</span><b>${tillSigned(total)}</b></div>`
+            : `<p class="muted" style="font-size:0.85rem;">${t('till.unreviewed_none')}</p>`}
+        </div>`;
+
+        wrap.innerHTML = `<div class="till-layout"><div class="till-main">${main}</div><div class="till-side">${side}</div></div>`;
+    }
+
+    function toggleTillOrders(registerId) {
+        if (tillOpenOrders.has(registerId)) tillOpenOrders.delete(registerId); else tillOpenOrders.add(registerId);
+        renderTillDay();
+    }
+
+    function editTillReview(registerId) {
+        tillEditingReview.add(registerId);
+        renderTillDay();
+        document.getElementById(`tillReviewNote${registerId}`)?.focus();
+    }
+
+    function goToTillDate(dateStr) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return;
+        document.getElementById('dailySalesDate').value = dateStr;
+        loadDailySalesDay(dateStr);
+    }
+
+    async function reviewTillShift(registerId) {
+        const input = document.getElementById(`tillReviewNote${registerId}`);
+        const note = (input?.value || '').trim();
+        const { error } = await sb.rpc('rpc_review_till_shift', { p_register_id: registerId, p_note: note });
+        if (error) { toast(error.message, 'error'); return; }
+        tillEditingReview.delete(registerId);
+        toast(t('toast.recorded'), 'success');
+        loadTillDay(document.getElementById('dailySalesDate').value, true);
     }
 
     function prefetchDailySalesDay(locId, dateStr, delta) {
