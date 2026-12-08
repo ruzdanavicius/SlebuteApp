@@ -1344,6 +1344,12 @@
                         <div id="storageTabReceiveShopRow" style="display:none; align-items:center; gap:8px; margin-bottom:10px;">
                             <span style="color:var(--text-secondary); font-size:0.85rem;" data-i18n="storage.receive_shop_label">Into the storage of:</span>
                             <select id="storageTabReceiveShop" class="location-select" onchange="onReceiveShopChange()"></select>
+                            <select id="storageTabReceiveZone" class="location-select" onchange="onReceiveZoneChange()"></select>
+                        </div>
+                        <!-- Where the scanned pile comes from. Each source/zone keeps its own batch, so piles never mix. -->
+                        <div id="storageTabReceiveSrcRow" style="display:none; align-items:center; gap:8px; margin-bottom:10px;">
+                            <span style="color:var(--text-secondary); font-size:0.85rem;" data-i18n="storage.receive_src_label">From:</span>
+                            <select id="storageTabReceiveSrc" class="location-select" onchange="onReceiveSrcChange()"></select>
                         </div>
                         <input type="text" id="storageTabScanManualInput" class="form-input kb-toggle-input" inputmode="none" data-i18n-placeholder="storage.manual_input_placeholder" placeholder="SKU (if the scanner can't read the tag)" onkeydown="if(event.key==='Enter'){event.preventDefault(); handleStorageTabScanManualEnter();}">
                         <p id="storageTabScanStatus" style="font-size:0.85rem; min-height:1.2em; margin:10px 0 6px; font-weight:600;"></p>
@@ -2699,7 +2705,17 @@
             'storage.count_remove_start': 'Remove scans', 'storage.count_remove_stop': 'Stop removing',
             'storage.count_remove_on': 'REMOVE mode: each scan takes ONE unit off the count. Press "Stop removing" when done.',
             'storage.count_remove_none': 'not in this count',
-            'storage.mode_receive': 'New goods', 'storage.receive_shop_label': 'Into the storage of:',
+            'storage.mode_receive': 'New goods', 'storage.receive_shop_label': 'Into:',
+            'storage.receive_src_label': 'From:', 'storage.receive_src_new': 'New goods (not in any shop yet)',
+            'storage.receive_src_shop': '{shop} (its storeroom first, then shop floor)',
+            'storage.receive_zone_storage': 'storeroom', 'storage.receive_zone_floor': 'shop floor',
+            'storage.receive_apply_floor': 'Add to {store} shop floor',
+            'storage.receive_hint_floor': 'New goods: scan every labelled garment, one scan per unit. Submitting adds the units to the shop floor of the shop above.',
+            'storage.receive_apply_move': 'Move from {src} to {store} {zone}',
+            'storage.receive_hint_move': 'Scan every garment that came from {src}, one scan per unit. Submitting takes the units off {src} (storeroom first, then shop floor) and adds them to {store} {zone} — no transfer request needed.',
+            'storage.receive_done_move': '{units} units ({variants} variants) moved to {store} {zone}.',
+            'storage.receive_not_on_record': '{n} units were not on record at {src} — they were added to {store} as new goods.',
+            'storage.receive_in_zone_floor': 'on shop floor now', 'storage.receive_at_src': 'at {src}',
             'storage.receive_hint': 'New goods: scan every labelled garment, one scan per unit. Submitting adds the units to the storage of the shop above — the shop floor is not touched.',
             'storage.receive_apply': 'Add to {store} storage', 'storage.receive_scanned': 'Scanned', 'storage.receive_in_storage': 'in storage now',
             'storage.receive_applying': 'Adding to storage…', 'storage.receive_done': '{units} units ({variants} variants) added to the {store} storage.',
@@ -3178,7 +3194,17 @@
             'storage.count_remove_start': 'Šalinti nuskaitymus', 'storage.count_remove_stop': 'Baigti šalinti',
             'storage.count_remove_on': 'ŠALINIMO režimas: kiekvienas nuskaitymas atima VIENĄ vienetą. Baigę spauskite „Baigti šalinti“.',
             'storage.count_remove_none': 'nėra šiame inventoriuje',
-            'storage.mode_receive': 'Naujos prekės', 'storage.receive_shop_label': 'Į sandėlį:',
+            'storage.mode_receive': 'Naujos prekės', 'storage.receive_shop_label': 'Į:',
+            'storage.receive_src_label': 'Iš:', 'storage.receive_src_new': 'Naujos prekės (dar nėra jokioje parduotuvėje)',
+            'storage.receive_src_shop': '{shop} (pirma jos sandėlis, tada salė)',
+            'storage.receive_zone_storage': 'sandėlis', 'storage.receive_zone_floor': 'prekybos salė',
+            'storage.receive_apply_floor': 'Pridėti į {store} prekybos salę',
+            'storage.receive_hint_floor': 'Naujos prekės: nuskaitykite kiekvieną paženklintą drabužį — vienas nuskaitymas = vienas vienetas. Pateikus, vienetai pridedami į viršuje pasirinktos parduotuvės prekybos salę.',
+            'storage.receive_apply_move': 'Perkelti iš {src} į {store} ({zone})',
+            'storage.receive_hint_move': 'Nuskaitykite kiekvieną iš {src} atvežtą drabužį — vienas nuskaitymas = vienas vienetas. Pateikus, vienetai nurašomi iš {src} (pirma sandėlis, tada salė) ir pridedami į {store} ({zone}) — pervežimo užsakymo nereikia.',
+            'storage.receive_done_move': 'Į {store} ({zone}) perkelta: {units} vnt. ({variants} variantų).',
+            'storage.receive_not_on_record': '{n} vnt. nebuvo {src} apskaitoje — jie pridėti į {store} kaip naujos prekės.',
+            'storage.receive_in_zone_floor': 'salėje dabar', 'storage.receive_at_src': '{src}',
             'storage.receive_hint': 'Naujos prekės: nuskaitykite kiekvieną paženklintą drabužį — vienas nuskaitymas = vienas vienetas. Pateikus, vienetai pridedami prie viršuje pasirinktos parduotuvės sandėlio — prekybos salė nekeičiama.',
             'storage.receive_apply': 'Pridėti į {store} sandėlį', 'storage.receive_scanned': 'Nuskaityta', 'storage.receive_in_storage': 'sandėlyje dabar',
             'storage.receive_applying': 'Dedama į sandėlį…', 'storage.receive_done': 'Į {store} sandėlį pridėta: {units} vnt. ({variants} variantų).',
@@ -7261,6 +7287,7 @@
         document.getElementById('storageTabScanPanel').classList.toggle('count-mode', dir === 'COUNT' || dir === 'RECEIVE');
         const receiveRow = document.getElementById('storageTabReceiveShopRow');
         receiveRow.style.display = dir === 'RECEIVE' ? 'flex' : 'none';
+        document.getElementById('storageTabReceiveSrcRow').style.display = dir === 'RECEIVE' ? 'flex' : 'none';
         if (dir === 'RECEIVE') fillReceiveShopSelect();
         const submitLabel = document.getElementById('storageTabSubmitLabel');
         if (dir === 'COUNT') {
@@ -7274,6 +7301,7 @@
         const scanStatus = document.getElementById('storageTabScanStatus');
         scanStatus.innerText = t(dir === 'COUNT' ? 'storage.count_hint' : (dir === 'RECEIVE' ? 'storage.receive_hint' : 'storage.scan_hint'));
         scanStatus.style.color = '';
+        if (dir === 'RECEIVE') updateReceiveHint();
         renderStorageTabScanLog();
         // Clicking either direction button steals focus from the manual
         // input by default (it's the clicked element that becomes
@@ -7731,7 +7759,36 @@
     let receiveLocId = null;          // shop chosen in the panel (not the POS "Viewing" shop)
     let receiveBatch = {};            // variantId -> { qty, sku, name, colorName, size, at }
     let receiveBatchLocId = null;     // shop the in-memory batch belongs to
-    const receivePendingMem = {};     // locId -> pending batch (mirror of localStorage)
+    let receiveBatchSlot = null;      // localStorage slot of the in-memory batch (shop + source + zone)
+    const receivePendingMem = {};     // slot -> pending batch (mirror of localStorage)
+    // Where the pile comes from (null = new goods) and which zone of the target
+    // shop it goes into. Each combination keeps its own batch slot, so switching
+    // source mid-way never relabels units already scanned. The default (new goods
+    // into storage) keeps the original slot name, so batches saved before this
+    // change are still found.
+    let receiveSrcId = null;
+    let receiveZone = 'STORAGE';      // 'STORAGE' | 'FLOOR'
+    function receiveSlotKey(locId, srcId, zone) {
+        return (srcId == null && zone === 'STORAGE') ? String(locId) : `${locId}_${srcId || 0}_${zone}`;
+    }
+    function receiveSrcName(srcId = receiveSrcId) {
+        const s = STORES.find(x => x.id === srcId);
+        return s ? s.name : '';
+    }
+    function receiveZoneName(zone = receiveZone) {
+        return t(zone === 'FLOOR' ? 'storage.receive_zone_floor' : 'storage.receive_zone_storage');
+    }
+    // Scanned + waiting units in another slot of this shop (shown in the pickers,
+    // so a half-scanned pile from another source is never forgotten).
+    function receiveSlotUnits(key) {
+        let n = 0;
+        try {
+            const b = JSON.parse(localStorage.getItem(RECEIVE_KEY_PREFIX + key)) || {};
+            for (const l of Object.values(b)) n += l.qty || 0;
+        } catch (e) {}
+        const pend = receivePendingGet(key);
+        return n + (pend ? pend.units : 0);
+    }
 
     function receiveAllowed() { return !!(PROFILE && PROFILE.role === 'admin'); }
     function receiveStoreId() {
@@ -7746,29 +7803,73 @@
         const sel = document.getElementById('storageTabReceiveShop');
         if (sel.options.length !== STORES.length) sel.innerHTML = STORES.map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
         sel.value = String(receiveStoreId());
+        fillReceiveSrcZoneSelects();
+    }
+    function fillReceiveSrcZoneSelects() {
+        const locId = receiveStoreId();
+        if (receiveSrcId === locId) receiveSrcId = null;
+        const cnt = (src, zone) => { const n = receiveSlotUnits(receiveSlotKey(locId, src, zone)); return n ? ` (${n})` : ''; };
+        const srcSel = document.getElementById('storageTabReceiveSrc');
+        srcSel.innerHTML = `<option value="">${escapeHtml(t('storage.receive_src_new'))}${cnt(null, receiveZone)}</option>` +
+            STORES.filter(s => s.id !== locId).map(s =>
+                `<option value="${s.id}">${escapeHtml(fillTemplate(t('storage.receive_src_shop'), { shop: s.name }))}${cnt(s.id, receiveZone)}</option>`).join('');
+        srcSel.value = receiveSrcId == null ? '' : String(receiveSrcId);
+        const zoneSel = document.getElementById('storageTabReceiveZone');
+        zoneSel.innerHTML = ['STORAGE', 'FLOOR'].map(z =>
+            `<option value="${z}">${escapeHtml(receiveZoneName(z))}${cnt(receiveSrcId, z)}</option>`).join('');
+        zoneSel.value = receiveZone;
+    }
+    function onReceiveSrcChange() {
+        const v = document.getElementById('storageTabReceiveSrc').value;
+        receiveSrcId = v ? parseInt(v) : null;
+        onReceiveSlotChanged();
+    }
+    function onReceiveZoneChange() {
+        receiveZone = document.getElementById('storageTabReceiveZone').value === 'FLOOR' ? 'FLOOR' : 'STORAGE';
+        onReceiveSlotChanged();
+    }
+    function onReceiveSlotChanged() {
+        fillReceiveSrcZoneSelects();
+        updateReceiveSubmitLabel();
+        updateReceiveHint();
+        renderStorageTabScanLog();
+        document.getElementById('storageTabScanManualInput')?.focus();
+    }
+    function updateReceiveHint() {
+        const status = document.getElementById('storageTabScanStatus');
+        if (!status) return;
+        status.style.color = '';
+        status.innerText = receiveSrcId == null
+            ? t(receiveZone === 'FLOOR' ? 'storage.receive_hint_floor' : 'storage.receive_hint')
+            : fillTemplate(t('storage.receive_hint_move'), { src: receiveSrcName(), store: receiveStoreName(), zone: receiveZoneName() });
     }
     function onReceiveShopChange() {
         const id = parseInt(document.getElementById('storageTabReceiveShop').value);
         if (!id) return;
         receiveLocId = id;
+        fillReceiveSrcZoneSelects();
         updateReceiveSubmitLabel();
+        updateReceiveHint();
         renderStorageTabScanLog();
         document.getElementById('storageTabScanManualInput')?.focus();
     }
     function ensureReceiveLoaded() {
         const id = receiveStoreId();
-        if (receiveBatchLocId === id) return;
+        if (receiveSrcId === id) receiveSrcId = null;
+        const slot = receiveSlotKey(id, receiveSrcId, receiveZone);
+        if (receiveBatchSlot === slot) return;
         receiveBatchLocId = id;
+        receiveBatchSlot = slot;
         receiveBatch = {};
         try {
-            const raw = localStorage.getItem(RECEIVE_KEY_PREFIX + id);
+            const raw = localStorage.getItem(RECEIVE_KEY_PREFIX + slot);
             if (raw) receiveBatch = JSON.parse(raw) || {};
         } catch (e) { receiveBatch = {}; }
     }
     function saveReceive() {
         try {
-            if (Object.keys(receiveBatch).length) localStorage.setItem(RECEIVE_KEY_PREFIX + receiveBatchLocId, JSON.stringify(receiveBatch));
-            else localStorage.removeItem(RECEIVE_KEY_PREFIX + receiveBatchLocId);
+            if (Object.keys(receiveBatch).length) localStorage.setItem(RECEIVE_KEY_PREFIX + receiveBatchSlot, JSON.stringify(receiveBatch));
+            else localStorage.removeItem(RECEIVE_KEY_PREFIX + receiveBatchSlot);
         } catch (e) {}
     }
     function receivePendingGet(locId) {
@@ -7788,7 +7889,7 @@
         ensureReceiveLoaded();
         let units = 0, variants = 0;
         for (const l of Object.values(receiveBatch)) { units += l.qty; variants++; }
-        const pend = receivePendingGet(receiveBatchLocId);
+        const pend = receivePendingGet(receiveBatchSlot);
         return { units, variants, pending: pend ? pend.units : 0 };
     }
     function updateReceiveBadge() {
@@ -7803,7 +7904,9 @@
     function updateReceiveSubmitLabel() {
         const label = document.getElementById('storageTabSubmitLabel');
         label.removeAttribute('data-i18n');
-        label.innerText = fillTemplate(t('storage.receive_apply'), { store: receiveStoreName() });
+        label.innerText = receiveSrcId != null
+            ? fillTemplate(t('storage.receive_apply_move'), { src: receiveSrcName(), store: receiveStoreName(), zone: receiveZoneName() })
+            : fillTemplate(t(receiveZone === 'FLOOR' ? 'storage.receive_apply_floor' : 'storage.receive_apply'), { store: receiveStoreName() });
     }
 
     function stageReceiveScan(p, v) {
@@ -7838,16 +7941,24 @@
         const lines = Object.entries(receiveBatch).map(([id, l]) => ({ id: Number(id), ...l })).sort((a, b) => b.at - a.at);
         const shown = lines.slice(0, RECEIVE_LOG_MAX_ROWS);
         // What is already in this shop's storage for the drawn rows (one pass over the catalogue).
-        const want = new Set(shown.map(r => r.id)), storageBy = {};
-        for (const p of products) for (const v of (p.variants || [])) if (want.has(v.id)) storageBy[v.id] = ((v.stockByLocation || {})[locId] || {}).storage || 0;
+        const want = new Set(shown.map(r => r.id)), storageBy = {}, srcBy = {};
+        const srcId = receiveSrcId, zoneKey = receiveZone === 'FLOOR' ? 'quantity' : 'storage';
+        for (const p of products) for (const v of (p.variants || [])) if (want.has(v.id)) {
+            const sbl = v.stockByLocation || {};
+            storageBy[v.id] = (sbl[locId] || {})[zoneKey] || 0;
+            if (srcId != null) { const s = sbl[srcId] || {}; srcBy[v.id] = (s.storage || 0) + Math.max((s.quantity || 0) - (s.reserved || 0), 0); }
+        }
+        const zoneLabel = t(receiveZone === 'FLOOR' ? 'storage.receive_in_zone_floor' : 'storage.receive_in_storage');
+        const srcLabel = srcId != null ? fillTemplate(t('storage.receive_at_src'), { src: receiveSrcName() }) : '';
         rows.innerHTML = shown.length
             ? shown.map(r => {
                 const inStorage = storageBy[r.id] || 0;
+                const srcHas = srcBy[r.id] || 0;
                 return `
                 <div class="scan-item-row">
                     <div class="scan-item-info">
                         <div class="si-name">${escapeHtml(r.name)} — ${escapeHtml(r.colorName)} / ${escapeHtml(r.size)}</div>
-                        <div class="si-sub">${escapeHtml(r.sku)} · ${t('storage.receive_in_storage')}: ${inStorage}</div>
+                        <div class="si-sub">${escapeHtml(r.sku)} · ${zoneLabel}: ${inStorage}${srcId != null ? ` · ${escapeHtml(srcLabel)}: <span style="${srcHas < r.qty ? 'color:var(--danger-color); font-weight:600;' : ''}">${srcHas}</span>` : ''}</div>
                     </div>
                     <div class="scan-item-progress">${r.qty}</div>
                     <button class="icon-btn" onclick="decrementReceiveLine(${r.id})" title="${t('common.remove')}"><i class="fas fa-minus"></i></button>
@@ -7864,28 +7975,32 @@
         ensureReceiveLoaded();
         if (!receiveAllowed()) return;
         const locId = receiveBatchLocId;
+        const slot = receiveBatchSlot;
         const store = receiveStoreName();
         const btn = document.getElementById('storageTabSubmitBtn');
         const status = document.getElementById('storageTabScanStatus');
-        let pend = receivePendingGet(locId);
+        let pend = receivePendingGet(slot);
         if (!pend) {
             const entries = Object.entries(receiveBatch);
             if (!entries.length) return;
             const lines = entries.map(([id, l]) => ({ variant_id: Number(id), quantity: l.qty }));
             const meta = {}; entries.forEach(([id, l]) => { meta[id] = { sku: l.sku, name: l.name, colorName: l.colorName, size: l.size }; });
-            pend = { id: newReceiveBatchId(), lines, meta, units: lines.reduce((s, l) => s + l.quantity, 0), variants: lines.length };
-            receivePendingSet(locId, pend);       // frozen BEFORE sending, so a retry resends exactly this
+            pend = { id: newReceiveBatchId(), src: receiveSrcId, zone: receiveZone, lines, meta, units: lines.reduce((s, l) => s + l.quantity, 0), variants: lines.length };
+            receivePendingSet(slot, pend);       // frozen BEFORE sending, so a retry resends exactly this
             receiveBatch = {}; saveReceive();
         }
         btn.disabled = true;
         status.innerText = t('storage.receive_applying');
         status.style.color = '';
         try {
-            const { data, error } = await sb.rpc('rpc_receive_into_storage_batch', {
-                p_location_id: locId, p_lines: pend.lines, p_batch_id: pend.id, p_notes: 'Sandėlio skenavimas'
+            // src/zone come from the frozen batch, never from the pickers, so a resend
+            // after switching source still applies exactly what was scanned.
+            const { data, error } = await sb.rpc('rpc_scan_in_batch', {
+                p_location_id: locId, p_source_location_id: pend.src ?? null, p_to_zone: pend.zone || 'STORAGE',
+                p_lines: pend.lines, p_batch_id: pend.id, p_notes: 'Sandėlio skenavimas'
             });
             if (error) {
-                console.error('rpc_receive_into_storage_batch', error);
+                console.error('rpc_scan_in_batch', error);
                 if (error.code) {
                     // The server answered and refused: the transaction rolled back, nothing was added.
                     // Put the scans back among the live ones so they can be corrected and sent again.
@@ -7894,7 +8009,7 @@
                         const cur = receiveBatch[l.variant_id] || (receiveBatch[l.variant_id] = { qty: 0, sku: m.sku, name: m.name, colorName: m.colorName, size: m.size, at: Date.now() });
                         cur.qty += l.quantity;
                     }
-                    receivePendingSet(locId, null); saveReceive();
+                    receivePendingSet(slot, null); saveReceive();
                     status.innerText = `${t('storage.receive_failed_prefix')} ${error.message}`;
                 } else {
                     // No answer (connection): we cannot know whether it was applied. Keep the frozen batch;
@@ -7905,11 +8020,18 @@
                 toast(status.innerText, 'error');
                 return;
             }
-            receivePendingSet(locId, null);
+            receivePendingSet(slot, null);
             await loadInventory();
             const units = pend.units, variants = pend.variants || pend.lines.length;
-            status.innerText = fillTemplate(t(data && data.already_applied ? 'storage.receive_already' : 'storage.receive_done'), { store, units, variants })
+            const src = pend.src != null ? receiveSrcName(pend.src) : '';
+            const zone = receiveZoneName(pend.zone || 'STORAGE');
+            const doneKey = data && data.already_applied ? 'storage.receive_already'
+                : (pend.src != null ? 'storage.receive_done_move' : 'storage.receive_done');
+            const shortN = (data && !data.already_applied && pend.src != null) ? (data.units_new || 0) : 0;
+            status.innerText = fillTemplate(t(doneKey), { store, units, variants, src, zone })
+                + (shortN ? ` ${fillTemplate(t('storage.receive_not_on_record'), { n: shortN, src, store })}` : '')
                 + (Object.keys(receiveBatch).length ? ` ${t('storage.receive_more_left')}` : '');
+            fillReceiveSrcZoneSelects();
             status.style.color = 'var(--success-color)';
             toast(status.innerText, 'success');
             renderStorageTab();
