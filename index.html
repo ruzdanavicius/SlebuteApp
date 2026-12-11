@@ -7790,7 +7790,8 @@
         return n + (pend ? pend.units : 0);
     }
 
-    function receiveAllowed() { return !!(PROFILE && PROFILE.role === 'admin'); }
+    // TEMPORARY (2026-12-11): cashiers + managers may scan in while Šeškinė is stocked. Revert to role === 'admin' when the owner says the shop is ready.
+    function receiveAllowed() { return !!(PROFILE && ['admin', 'manager', 'cashier'].includes(PROFILE.role)); }
     function receiveStoreId() {
         if (receiveLocId == null) receiveLocId = (STORES.find(s => s.id === VIEW_LOCATION_ID) || STORES[0] || {}).id ?? null;
         return receiveLocId;
