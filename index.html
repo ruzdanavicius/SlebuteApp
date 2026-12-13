@@ -995,12 +995,6 @@
         .modal-box { background: var(--sidebar-color); border-radius: 20px; width: 100%; max-width: 620px; max-height: 88vh; max-height: 88dvh; overflow-y: auto; position: relative; border: var(--glass-border); box-shadow: 0 30px 80px rgba(36,22,30,0.20); }
         .modal-box.wide { max-width: 900px; }
         .modal-box.narrow { max-width: 420px; }
-        .sound-group-title { font-weight: 800; font-size: 0.8rem; margin: 16px 0 6px; color: var(--text-secondary); }
-        .sound-opt { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 8px; cursor: pointer; border: 1px solid transparent; }
-        .sound-opt:hover { background: var(--accent-tint); }
-        .sound-opt.on { border-color: var(--accent-color); background: var(--accent-tint); }
-        .sound-opt.on > i { color: var(--accent-color); }
-        .sound-opt span { flex: 1; }
         .close-modal { position: absolute; top: 18px; right: 18px; width: 34px; height: 34px; background:rgba(0,0,0,0.4); border-radius: 50%; display: flex; align-items:center; justify-content:center; cursor: pointer; color:white; z-index: 5; }
         .close-modal:hover { background: rgba(0,0,0,0.65); }
 
@@ -1252,7 +1246,6 @@
                 <span class="conn-dot" id="connDot"></span>
                 <span class="nav-badge hidden" id="offlineBadge">0</span>
             </div>
-            <div class="nav-btn" id="navAlertSounds" onclick="openAlertSoundsModal()" data-i18n-title="sounds.title" title="Alert sounds"><i class="fas fa-volume-high"></i></div>
             <div class="nav-btn" id="navOverridePin" style="display:none" onclick="openSetOverridePinModal()" data-i18n-title="setpin.title" title="My PIN"><i class="fas fa-key"></i></div>
             <!-- Hidden by default; updateDeviceBadge() shows it to managers/admins only. -->
             <div class="nav-btn hidden" id="navDevices" onclick="openDevicesModal()" data-i18n-title="dev.title" title="Devices">
@@ -2289,23 +2282,6 @@
         </div>
     </div>
 
-    <!-- ALERT SOUNDS MODAL — per-device choice of the error / attention sound (see ALERT SOUNDS in the script) -->
-    <div class="modal-overlay" id="alertSoundsModal">
-        <div class="modal-box narrow">
-            <div class="close-modal" onclick="closeModal('alertSoundsModal')"><i class="fas fa-times"></i></div>
-            <div class="vm-content">
-                <h2><i class="fas fa-volume-high"></i> <span data-i18n="sounds.title">Alert sounds</span></h2>
-                <p class="muted" style="font-size:0.85rem; margin: 8px 0 4px;" data-i18n="sounds.hint">Played when something needs a look. Normal scans stay silent. Saved on this device.</p>
-                <div class="sound-group-title" data-i18n="sounds.error_title">Error (red message)</div>
-                <div id="alertSoundsList_error"></div>
-                <div class="sound-group-title" data-i18n="sounds.warn_title">Attention (no stock, storage only, wrong shop…)</div>
-                <div id="alertSoundsList_warn"></div>
-                <div class="sound-group-title" data-i18n="sounds.volume">Volume</div>
-                <div id="alertSoundsVolume" style="display:flex; gap:8px;"></div>
-            </div>
-        </div>
-    </div>
-
     <!-- SET MY PIN MODAL — any employee sets their own personal PIN -->
     <div class="modal-overlay" id="setOverridePinModal">
         <div class="modal-box narrow">
@@ -2579,12 +2555,7 @@
             'discount.override_approved': 'Discount approved.', 'discount.override_needed': 'This discount needs admin/manager approval.',
             'discount.override_offline': 'Discounts over 25% need a connection so a manager can approve.',
             'setpin.title': 'My PIN', 'setpin.hint': "Your personal 4–6 digit PIN. You'll be able to log in with it.",
-            'setpin.new_label': 'New PIN (4–6 digits)', 'setpin.save': 'Save PIN', 'setpin.saved': 'PIN saved.',
-            'sounds.title': 'Alert sounds', 'sounds.hint': 'Played when something needs a look. Normal scans stay silent. Saved on this device.',
-            'sounds.error_title': 'Error (red message)', 'sounds.warn_title': 'Attention (no stock, storage only, wrong shop…)', 'sounds.volume': 'Volume', 'sounds.play': 'Play',
-            'sounds.error_buzzer': 'Buzzer — two low buzzes', 'sounds.error_descend': 'Falling — three falling tones', 'sounds.error_alarm': 'Alarm — fast high-low',
-            'sounds.warn_chime': 'Chime — rising ding-dong', 'sounds.warn_ping2': 'Double ping', 'sounds.warn_marimba': 'Marimba — three soft notes',
-            'sounds.error_off': 'Off', 'sounds.warn_off': 'Off', 'sounds.vol_quiet': 'Quiet', 'sounds.vol_normal': 'Normal', 'sounds.vol_loud': 'Loud', 'setpin.bad_format': 'PIN must be 4–6 digits.',
+            'setpin.new_label': 'New PIN (4–6 digits)', 'setpin.save': 'Save PIN', 'setpin.saved': 'PIN saved.', 'setpin.bad_format': 'PIN must be 4–6 digits.',
             'setpin.already_set': 'You already have a PIN — enter a new one to change it.', 'setpin.not_set': "You don't have a PIN set yet.",
             'dev.title': 'Devices', 'dev.paired_as': 'This device is named:', 'dev.not_paired': "This device isn't named yet.",
             'dev.pair_hint': 'Enter the 8-digit code from a manager to name this device.', 'dev.code_ph': '0000 0000', 'dev.pair_btn': 'Name this device',
@@ -3073,12 +3044,7 @@
             'discount.override_approved': 'Nuolaida patvirtinta.', 'discount.override_needed': 'Šiai nuolaidai reikia administratoriaus/vadovo patvirtinimo.',
             'discount.override_offline': 'Nuolaidoms virš 25% reikia ryšio, kad vadovas galėtų patvirtinti.',
             'setpin.title': 'Mano PIN', 'setpin.hint': 'Jūsų asmeninis 4–6 skaitmenų PIN. Jį galėsite naudoti savo prisijungimui.',
-            'setpin.new_label': 'Naujas PIN (4–6 skaitmenys)', 'setpin.save': 'Išsaugoti PIN', 'setpin.saved': 'PIN išsaugotas.',
-            'sounds.title': 'Įspėjimų garsai', 'sounds.hint': 'Skamba, kai reikia atkreipti dėmesį. Įprasti nuskaitymai – be garso. Išsaugoma šiame įrenginyje.',
-            'sounds.error_title': 'Klaida (raudonas pranešimas)', 'sounds.warn_title': 'Dėmesio (nėra likučio, tik sandėlyje, kita parduotuvė…)', 'sounds.volume': 'Garsumas', 'sounds.play': 'Groti',
-            'sounds.error_buzzer': 'Zirzeklis – du žemi signalai', 'sounds.error_descend': 'Krentantis – trys žemėjantys tonai', 'sounds.error_alarm': 'Aliarmas – greitas aukštas-žemas',
-            'sounds.warn_chime': 'Varpelis – kylantis din-don', 'sounds.warn_ping2': 'Dvigubas „ping“', 'sounds.warn_marimba': 'Marimba – trys švelnios natos',
-            'sounds.error_off': 'Išjungta', 'sounds.warn_off': 'Išjungta', 'sounds.vol_quiet': 'Tyliai', 'sounds.vol_normal': 'Įprastai', 'sounds.vol_loud': 'Garsiai', 'setpin.bad_format': 'PIN turi būti 4–6 skaitmenys.',
+            'setpin.new_label': 'Naujas PIN (4–6 skaitmenys)', 'setpin.save': 'Išsaugoti PIN', 'setpin.saved': 'PIN išsaugotas.', 'setpin.bad_format': 'PIN turi būti 4–6 skaitmenys.',
             'setpin.already_set': 'PIN jau nustatytas — įveskite naują, jei norite pakeisti.', 'setpin.not_set': 'PIN dar nenustatytas.',
             'dev.title': 'Įrenginiai', 'dev.paired_as': 'Šio įrenginio pavadinimas:', 'dev.not_paired': 'Šis įrenginys dar neįvardytas.',
             'dev.pair_hint': 'Įveskite 8 skaitmenų kodą iš vadovo, kad įvardytumėte šį įrenginį.', 'dev.code_ph': '0000 0000', 'dev.pair_btn': 'Įvardyti įrenginį',
@@ -3842,35 +3808,18 @@
        red/amber status lines and scan-triggered confirm() dialogs call
        alertSound() themselves.
        Sounds are made with Web Audio (no files to load or cache). The
-       choice and volume are per device, saved in localStorage, and set
-       from the speaker icon in the nav rail.
+       two sounds and the volume are fixed here on purpose (owner's
+       choice, 2026-12-13): error = "Uh-oh", attention = "Xylophone".
        ============================================================ */
     // Each note: [frequency Hz, waveform, start offset s, length s].
     const ALERT_SOUNDS = {
-        error: {
-            buzzer:  [[220, 'square', 0, 0.16], [220, 'square', 0.22, 0.2]],
-            descend: [[740, 'sawtooth', 0, 0.12], [523, 'sawtooth', 0.13, 0.12], [370, 'sawtooth', 0.26, 0.26]],
-            alarm:   [[988, 'square', 0, 0.1], [740, 'square', 0.12, 0.1], [988, 'square', 0.24, 0.1], [740, 'square', 0.36, 0.16]]
-        },
-        warn: {
-            chime:   [[784, 'sine', 0, 0.4], [1047, 'sine', 0.16, 0.55]],
-            ping2:   [[1319, 'sine', 0, 0.2], [1319, 'sine', 0.22, 0.3]],
-            marimba: [[523, 'triangle', 0, 0.2], [659, 'triangle', 0.09, 0.2], [784, 'triangle', 0.18, 0.35]]
-        }
+        // "Uh-oh": two warm falling notes, each with a soft octave below.
+        // Holds for half its length before fading, so it reads as "wrong".
+        error: { hold: true, notes: [[392, 'triangle', 0, 0.22], [196, 'sine', 0, 0.22], [311, 'triangle', 0.22, 0.4], [156, 'sine', 0.22, 0.4]] },
+        // "Xylophone": bright rising C-E-G, each with a short overtone.
+        warn:  { hold: false, notes: [[1047, 'sine', 0, 0.25], [2094, 'sine', 0, 0.08], [1319, 'sine', 0.1, 0.25], [2638, 'sine', 0.1, 0.08], [1568, 'sine', 0.2, 0.45], [3136, 'sine', 0.2, 0.1]] }
     };
-    const ALERT_VOLUMES = { quiet: 0.12, normal: 0.3, loud: 0.6 };
-    const ALERT_PREFS_KEY = 'slebute_alert_sounds';
-    const ALERT_DEFAULTS = { error: 'buzzer', warn: 'chime', volume: 'normal' };
-
-    function alertSoundPrefs() {
-        let p = {};
-        try { p = JSON.parse(localStorage.getItem(ALERT_PREFS_KEY) || '{}') || {}; } catch(e) { /* bad JSON — use defaults */ }
-        const out = { ...ALERT_DEFAULTS };
-        if (p.error === 'off' || ALERT_SOUNDS.error[p.error]) out.error = p.error;
-        if (p.warn === 'off' || ALERT_SOUNDS.warn[p.warn]) out.warn = p.warn;
-        if (ALERT_VOLUMES[p.volume]) out.volume = p.volume;
-        return out;
-    }
+    const ALERT_VOLUME = 0.3;
 
     // The browser only allows sound after the first tap/key on the page;
     // a scanner's keystrokes count, and so does the login tap. Resuming on
@@ -3885,18 +3834,17 @@
     }
     ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, ensureAudio, { capture: true, passive: true }));
 
-    function playAlertNotes(notes, peak) {
+    function playAlertNotes(sound) {
         const ctx = ensureAudio();
         if (!ctx) return;
         const t0 = ctx.currentTime + 0.01;
-        notes.forEach(([freq, wave, at, len]) => {
+        sound.notes.forEach(([freq, wave, at, len]) => {
             const o = ctx.createOscillator();
             const g = ctx.createGain();
-            // Square/sawtooth sound about twice as loud as sine at the same gain.
-            const level = peak * (wave === 'square' || wave === 'sawtooth' ? 0.45 : 1);
             o.type = wave; o.frequency.value = freq;
             g.gain.setValueAtTime(0.0001, t0 + at);
-            g.gain.exponentialRampToValueAtTime(level, t0 + at + 0.008);
+            g.gain.exponentialRampToValueAtTime(ALERT_VOLUME, t0 + at + (sound.hold ? 0.01 : 0.006));
+            if (sound.hold) g.gain.setValueAtTime(ALERT_VOLUME, t0 + at + len * 0.5);
             g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + len);
             o.connect(g); g.connect(ctx.destination);
             o.start(t0 + at); o.stop(t0 + at + len + 0.02);
@@ -3908,48 +3856,12 @@
     // a warn sound, which still plays.
     let lastAlertSound = { at: 0, kind: null };
     function alertSound(kind) {
-        const prefs = alertSoundPrefs();
-        const notes = ALERT_SOUNDS[kind] && ALERT_SOUNDS[kind][prefs[kind]];
-        if (!notes) return;
+        const sound = ALERT_SOUNDS[kind];
+        if (!sound) return;
         const now = Date.now();
         if (now - lastAlertSound.at < 400 && (lastAlertSound.kind === 'error' || lastAlertSound.kind === kind)) return;
         lastAlertSound = { at: now, kind };
-        try { playAlertNotes(notes, ALERT_VOLUMES[prefs.volume]); } catch(e) { /* no audio — the message is still on screen */ }
-    }
-
-    function openAlertSoundsModal() {
-        renderAlertSoundsModal();
-        document.getElementById('alertSoundsModal').classList.add('active');
-    }
-    function renderAlertSoundsModal() {
-        const prefs = alertSoundPrefs();
-        const row = (kind, name) => {
-            const on = prefs[kind] === name;
-            const label = t(`sounds.${kind}_${name}`);
-            const play = name === 'off' ? '' :
-                `<button type="button" class="btn btn-ghost btn-sm" onclick="event.stopPropagation(); previewAlertSound('${kind}', '${name}')" title="${escapeHtml(t('sounds.play'))}"><i class="fas fa-play"></i></button>`;
-            return `<div class="sound-opt${on ? ' on' : ''}" onclick="setAlertSoundPref('${kind}', '${name}')"><i class="${on ? 'fas fa-circle-dot' : 'far fa-circle'}"></i><span>${escapeHtml(label)}</span>${play}</div>`;
-        };
-        ['error', 'warn'].forEach(kind => {
-            document.getElementById(`alertSoundsList_${kind}`).innerHTML =
-                Object.keys(ALERT_SOUNDS[kind]).concat('off').map(n => row(kind, n)).join('');
-        });
-        document.getElementById('alertSoundsVolume').innerHTML = Object.keys(ALERT_VOLUMES).map(v =>
-            `<button type="button" class="btn ${prefs.volume === v ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="setAlertSoundPref('volume', '${v}')">${escapeHtml(t('sounds.vol_' + v))}</button>`
-        ).join('');
-    }
-    function setAlertSoundPref(field, value) {
-        const prefs = alertSoundPrefs();
-        prefs[field] = value;
-        try { localStorage.setItem(ALERT_PREFS_KEY, JSON.stringify(prefs)); } catch(e) { /* storage full/blocked — choice lasts this page only */ }
-        renderAlertSoundsModal();
-        // Let the cashier hear what they just picked.
-        if (field === 'volume') previewAlertSound('error', prefs.error === 'off' ? 'buzzer' : prefs.error);
-        else if (value !== 'off') previewAlertSound(field, value);
-    }
-    function previewAlertSound(kind, name) {
-        const notes = ALERT_SOUNDS[kind] && ALERT_SOUNDS[kind][name];
-        if (notes) playAlertNotes(notes, ALERT_VOLUMES[alertSoundPrefs().volume]);
+        try { playAlertNotes(sound); } catch(e) { /* no audio — the message is still on screen */ }
     }
 
     function money(n) { return `€${Number(n||0).toFixed(2)}`; }
