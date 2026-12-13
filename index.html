@@ -2934,7 +2934,7 @@
             'scantransfer.scanned_prefix': 'Scanned', 'returns.not_match_suffix': "doesn't match any known SKU.",
             'scantransfer.headed_elsewhere_prefix': 'is headed to', 'scantransfer.receive_here_anyway': 'Receive here anyway',
             'scantransfer.request_completed_suffix': 'received.', 'scantransfer.redirected_suffix': 'redirected to this store.',
-            'receive.nothing_to_receive': 'Nothing waiting to be received here.', 'receive.scan_not_arriving': 'is not on any arriving transfer — nothing was added to a sale.','receive.all_done': 'Everything scanned in.',
+            'receive.nothing_to_receive': 'Nothing waiting to be received here.', 'receive.scan_not_arriving': 'is not on any arriving transfer — nothing was added to a sale.','receive.all_done': 'Everything scanned in.', 'receive.auto_close': 'Closing in {s} s…',
             'labels.printing_prefix': 'Printing', 'labels.printed_prefix': 'Printed',
             'labels.skipped_prefix': 'Skipped', 'labels.skipped_zero_suffix': '(0 copies — already labeled)',
             'scantransfer.leaving': 'leaving', 'scantransfer.arriving_at': 'arriving at',
@@ -3423,7 +3423,7 @@
             'scantransfer.scanned_prefix': 'Nuskaityta', 'returns.not_match_suffix': 'neatitinka jokio žinomo SKU.',
             'scantransfer.headed_elsewhere_prefix': 'vyksta į', 'scantransfer.receive_here_anyway': 'Vis tiek priimti čia',
             'scantransfer.request_completed_suffix': 'gauta.', 'scantransfer.redirected_suffix': 'nukreipta į šią parduotuvę.',
-            'receive.nothing_to_receive': 'Čia nėra ko priimti.', 'receive.scan_not_arriving': 'nėra jokiame atvykstančiame pervežime — į pardavimą nepridėta.','receive.all_done': 'Viskas nuskaityta.',
+            'receive.nothing_to_receive': 'Čia nėra ko priimti.', 'receive.scan_not_arriving': 'nėra jokiame atvykstančiame pervežime — į pardavimą nepridėta.','receive.all_done': 'Viskas nuskaityta.', 'receive.auto_close': 'Užsidarys po {s} s…',
             'labels.printing_prefix': 'Spausdinama', 'labels.printed_prefix': 'Atspausdinta',
             'labels.skipped_prefix': 'Praleista', 'labels.skipped_zero_suffix': '(0 kopijų — jau su etikete)',
             'scantransfer.leaving': 'išvyksta iš', 'scantransfer.arriving_at': 'atvyksta į',
@@ -11031,7 +11031,31 @@
         closeModal('scanTransferModal');
     }
 
+    let receiveAutoCloseTimer = null;
+    function clearReceiveAutoClose() {
+        if (receiveAutoCloseTimer) { clearInterval(receiveAutoCloseTimer); receiveAutoCloseTimer = null; }
+    }
+    // Once every arriving item is scanned, close the receive modal by itself
+    // after a short countdown so the cashier doesn't have to tap X.
+    function startReceiveAutoClose(seconds = 12) {
+        clearReceiveAutoClose();
+        let left = seconds;
+        const el = document.getElementById('receiveAutoCloseNote');
+        if (el) el.innerText = t('receive.auto_close').replace('{s}', left);
+        receiveAutoCloseTimer = setInterval(() => {
+            left--;
+            const n = document.getElementById('receiveAutoCloseNote');
+            if (left <= 0 || !receiveContext || !document.getElementById('scanTransferModal').classList.contains('active')) {
+                clearReceiveAutoClose();
+                if (left <= 0 && receiveContext) closeScanTransferModal();
+                return;
+            }
+            if (n) n.innerText = t('receive.auto_close').replace('{s}', left);
+        }, 1000);
+    }
+
     function closeScanTransferModal() {
+        clearReceiveAutoClose();
         scanTransferContext = null;
         receiveContext = null;
         closeModal('scanTransferModal');
@@ -11072,6 +11096,7 @@
         for (const k of Object.keys(receiveProgress)) if (!live.has(k.split(':')[0])) delete receiveProgress[k];
         saveReceiveProgress();
         scanTransferContext = null;
+        clearReceiveAutoClose();
         receiveContext = { locationId: targetLocationId, targetName: relevant[0].target.name, items };
         document.getElementById('scanTransferConfirmBtn').classList.add('hidden');
         document.getElementById('scanTransferManualHint').classList.add('hidden');
@@ -11092,7 +11117,8 @@
         document.getElementById('scanTransferTitle').innerText = t('scantransfer.in_title');
         document.getElementById('scanTransferSubtitle').innerText = `${t('scantransfer.arriving_at')} ${ctx.targetName}`;
         if (!ctx.items.length) {
-            document.getElementById('scanTransferRows').innerHTML = `<div class="empty-state"><i class="fas fa-check-circle"></i>${t('receive.all_done')}</div>`;
+            document.getElementById('scanTransferRows').innerHTML = `<div class="empty-state"><i class="fas fa-check-circle"></i>${t('receive.all_done')}<div class="muted" id="receiveAutoCloseNote" style="font-size:0.8rem; margin-top:6px;"></div></div>`;
+            if (!receiveAutoCloseTimer) startReceiveAutoClose(12);
             return;
         }
         // Still-to-scan lines on top, finished ones below; each group sorted by
