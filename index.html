@@ -219,6 +219,9 @@
         .radio-now .rn-state { font-size:0.72rem; color: var(--text-secondary); font-weight:500; }
         .radio-play-btn { width:52px; height:52px; border-radius:50%; border:none; background: var(--accent-color); color:#fff; font-size:1.2rem; cursor:pointer; flex-shrink:0; }
         .radio-play-btn:disabled { opacity:0.4; cursor:default; }
+        .radio-volume { display:flex; align-items:center; gap:10px; margin:-4px 0 12px; padding:0 4px; color: var(--text-secondary); }
+        .radio-volume input[type=range] { flex:1; accent-color: var(--accent-color); height:28px; cursor:pointer; }
+        .radio-volume .rv-val { width:38px; text-align:right; font-size:0.8rem; font-weight:700; }
         .radio-list { display:flex; flex-direction:column; gap:6px; max-height: 50vh; overflow-y:auto; }
         .radio-station { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:10px; border:1px solid rgba(36,22,30,0.08); background: var(--card-bg-raised, #fff); cursor:pointer; font-size:0.88rem; font-weight:600; text-align:left; width:100%; }
         .radio-station img { width:28px; height:28px; border-radius:6px; object-fit:cover; flex-shrink:0; background: var(--input-bg); }
@@ -1912,6 +1915,11 @@
                         <div class="rn-name" id="radioNowName">Pasirinkite stotį</div>
                         <div class="rn-state" id="radioNowState">—</div>
                     </div>
+                </div>
+                <div class="radio-volume">
+                    <i class="fas fa-volume-low" id="radioVolIcon" style="cursor:pointer;" onclick="toggleRadioMute()" title="Nutildyti"></i>
+                    <input type="range" id="radioVolume" min="0" max="100" step="1" value="80" oninput="setRadioVolume(this.value)" aria-label="Garsas">
+                    <span class="rv-val" id="radioVolVal">80%</span>
                 </div>
                 <div class="radio-list" id="radioList"><div class="empty-state"><i class="fas fa-spinner fa-spin"></i>Kraunama…</div></div>
             </div>
@@ -4266,6 +4274,7 @@
 
     async function openRadio() {
         document.getElementById('radioModal').classList.add('active');
+        setRadioVolume(Math.round(radioAudio.volume * 100), false);
         updateRadioUi();
         if (radioStations === null) {
             radioStations = await loadRadioStations();
@@ -4319,6 +4328,29 @@
         radioAudio.play().catch(() => updateRadioUi('Nepavyko paleisti — pasirinkite kitą stotį'));
         updateRadioUi('Jungiamasi…');
     }
+
+    // Volume (0–100), remembered on this till. Clicking the speaker icon
+    // mutes/unmutes, back to the level it had before.
+    const RADIO_VOL_KEY = 'slebute.radio.volume';
+    let radioVolBeforeMute = 80;
+    function setRadioVolume(v, save = true) {
+        v = Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
+        radioAudio.volume = v / 100;
+        const r = document.getElementById('radioVolume'); if (r && Number(r.value) !== v) r.value = v;
+        const lbl = document.getElementById('radioVolVal'); if (lbl) lbl.textContent = v + '%';
+        const ic = document.getElementById('radioVolIcon');
+        if (ic) ic.className = 'fas ' + (v === 0 ? 'fa-volume-xmark' : v < 50 ? 'fa-volume-low' : 'fa-volume-high');
+        if (v > 0) radioVolBeforeMute = v;
+        if (save) { try { localStorage.setItem(RADIO_VOL_KEY, String(v)); } catch (e) {} }
+    }
+    function toggleRadioMute() {
+        setRadioVolume(radioAudio.volume > 0 ? 0 : (radioVolBeforeMute || 80));
+    }
+    (function () {
+        let v = 80;
+        try { const s = localStorage.getItem(RADIO_VOL_KEY); if (s !== null && s !== '') v = Number(s); } catch (e) {}
+        setRadioVolume(v, false);
+    })();
 
     function updateRadioUi(state) {
         const playing = !radioAudio.paused && !radioAudio.ended;
