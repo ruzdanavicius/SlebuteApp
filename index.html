@@ -207,8 +207,23 @@
            competing with the store-pill or the nav rail for attention.
            Fails silently (see loadVilniusWeather()) — never blocks login
            or checkout. */
-        .weather-pill { display:flex; align-items:center; justify-content:center; gap:4px; font-size: 0.6rem; color: var(--text-secondary); opacity: 0.55; line-height: 1.3; }
-        .weather-pill i { font-size: 0.68rem; color: inherit; }
+        .weather-pill { display:flex; align-items:center; justify-content:center; gap:6px; font-size: 0.9rem; font-weight: 600; color: var(--text-secondary); opacity: 0.75; margin-top: 2px; line-height: 1.3; }
+        .weather-pill i { font-size: 1.05rem; color: inherit; }
+        /* Temporary in-store radio (double-tap the weather) */
+        .weather-pill { cursor: pointer; user-select: none; -webkit-user-select: none; }
+        .weather-pill .radio-on { display:none; color: var(--accent-color); opacity: 1; }
+        .weather-pill.radio-playing { opacity: 0.9; }
+        .weather-pill.radio-playing .radio-on { display:inline; }
+        .radio-now { display:flex; align-items:center; gap:12px; padding:12px; border-radius:12px; background: var(--input-bg); margin-bottom:12px; }
+        .radio-now .rn-name { flex:1; font-weight:700; font-size:0.95rem; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .radio-now .rn-state { font-size:0.72rem; color: var(--text-secondary); font-weight:500; }
+        .radio-play-btn { width:52px; height:52px; border-radius:50%; border:none; background: var(--accent-color); color:#fff; font-size:1.2rem; cursor:pointer; flex-shrink:0; }
+        .radio-play-btn:disabled { opacity:0.4; cursor:default; }
+        .radio-list { display:flex; flex-direction:column; gap:6px; max-height: 50vh; overflow-y:auto; }
+        .radio-station { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:10px; border:1px solid rgba(36,22,30,0.08); background: var(--card-bg-raised, #fff); cursor:pointer; font-size:0.88rem; font-weight:600; text-align:left; width:100%; }
+        .radio-station img { width:28px; height:28px; border-radius:6px; object-fit:cover; flex-shrink:0; background: var(--input-bg); }
+        .radio-station.active { border-color: var(--accent-color); background: var(--accent-tint); }
+        .radio-station .rs-sub { font-size:0.7rem; color: var(--text-secondary); font-weight:500; margin-left:auto; white-space:nowrap; }
 
         /* MAIN CONTENT */
         /* translate3d(0,0,0) + will-change: transform forces Chrome to
@@ -1732,7 +1747,8 @@
                          logged-in user's name/store, styled to match it
                          rather than draw its own attention — see
                          .weather-pill. -->
-                    <div class="weather-pill" id="weatherPill" title="Vilnius">
+                    <div class="weather-pill" id="weatherPill" title="Vilnius — dukart bakstelėkite: radijas" ondblclick="openRadio()">
+                        <i class="fas fa-music radio-on"></i>
                         <i class="fas fa-cloud" id="weatherIcon"></i>
                         <span id="weatherTemp">—°</span>
                     </div>
@@ -1884,6 +1900,24 @@
     </div>
 
     <!-- SCAN TRANSFER MODAL (barcode-driven ship/receive confirmation) -->
+    <!-- Temporary in-store radio: double-tap the weather to open. -->
+    <div class="modal-overlay" id="radioModal" onclick="if(event.target===this) closeRadio()">
+        <div class="modal-box" style="max-width:440px;">
+            <div class="close-modal" onclick="closeRadio()"><i class="fas fa-times"></i></div>
+            <div class="vm-content">
+                <h2><i class="fas fa-radio"></i> Radijas</h2>
+                <div class="radio-now">
+                    <button type="button" class="radio-play-btn" id="radioPlayBtn" onclick="toggleRadio()" disabled><i class="fas fa-play" id="radioPlayIcon"></i></button>
+                    <div style="min-width:0; flex:1;">
+                        <div class="rn-name" id="radioNowName">Pasirinkite stotį</div>
+                        <div class="rn-state" id="radioNowState">—</div>
+                    </div>
+                </div>
+                <div class="radio-list" id="radioList"><div class="empty-state"><i class="fas fa-spinner fa-spin"></i>Kraunama…</div></div>
+            </div>
+        </div>
+    </div>
+
     <div class="modal-overlay" id="scanTransferModal">
         <div class="modal-box">
             <div class="close-modal" onclick="closeScanTransferModal()"><i class="fas fa-times"></i></div>
@@ -4170,6 +4204,134 @@
         loadVilniusWeather();
         if (weatherRefreshTimer) clearInterval(weatherRefreshTimer);
         weatherRefreshTimer = setInterval(loadVilniusWeather, 30 * 60 * 1000);
+    }
+
+    /* ============================================================
+       TEMPORARY IN-STORE RADIO (2026-12-13). Double-tap the weather to
+       open. Lithuanian stations come from radio-browser.info (free public
+       directory), fetched on the till; only https streams the browser can
+       play are listed. The last station is remembered on this till.
+       Self-contained: delete this block, #radioModal and the .radio-* CSS
+       to remove it.
+       ============================================================ */
+    const RADIO_API_HOSTS = ['de1', 'de2', 'fi1', 'nl1', 'at1'];
+    const RADIO_LAST_KEY = 'slebute.radio.last';
+    let radioStations = null;
+    let radioCurrent = null;   // { uuid, name, url }
+    const radioAudio = new Audio();
+    radioAudio.preload = 'none';
+    radioAudio.addEventListener('playing', () => updateRadioUi('Groja'));
+    radioAudio.addEventListener('waiting', () => updateRadioUi('Jungiamasi…'));
+    radioAudio.addEventListener('pause', () => updateRadioUi('Sustabdyta'));
+    radioAudio.addEventListener('error', () => updateRadioUi('Nepavyko paleisti — pasirinkite kitą stotį'));
+
+    // Double-tap for touch screens (dblclick covers mouse).
+    (function () {
+        let lastTap = 0;
+        document.addEventListener('touchend', (e) => {
+            if (!e.target.closest || !e.target.closest('#weatherPill')) return;
+            const now = Date.now();
+            if (now - lastTap < 350) { e.preventDefault(); lastTap = 0; openRadio(); } else lastTap = now;
+        }, { passive: false });
+    })();
+
+    function radioPlayable(st) {
+        const url = st.url_resolved || st.url || '';
+        if (!/^https:\/\//i.test(url)) return false;          // page is https: http streams are blocked
+        if (st.hls == 1) return !!radioAudio.canPlayType('application/vnd.apple.mpegurl');
+        const c = (st.codec || '').toUpperCase();
+        return !c || c === 'MP3' || c.startsWith('AAC') || c === 'OGG' || c === 'OPUS';
+    }
+
+    async function loadRadioStations() {
+        for (const h of RADIO_API_HOSTS) {
+            try {
+                const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 6000);
+                const res = await fetch(`https://${h}.api.radio-browser.info/json/stations/bycountrycodeexact/LT?hidebroken=true&order=votes&reverse=true&limit=120`, { signal: ctl.signal });
+                clearTimeout(tm);
+                if (!res.ok) continue;
+                const seen = new Set(), out = [];
+                for (const st of await res.json()) {
+                    const key = (st.name || '').trim().toLowerCase();
+                    if (!key || seen.has(key) || !radioPlayable(st)) continue;
+                    seen.add(key);
+                    out.push({ uuid: st.stationuuid, name: st.name.trim(), url: st.url_resolved || st.url, icon: st.favicon || '', tags: (st.tags || '').split(',').slice(0, 2).join(', ') });
+                    if (out.length >= 40) break;
+                }
+                if (out.length) return out;
+            } catch (e) { /* try the next mirror */ }
+        }
+        return [];
+    }
+
+    async function openRadio() {
+        document.getElementById('radioModal').classList.add('active');
+        updateRadioUi();
+        if (radioStations === null) {
+            radioStations = await loadRadioStations();
+            if (!radioCurrent) {
+                try {
+                    const last = JSON.parse(localStorage.getItem(RADIO_LAST_KEY) || 'null');
+                    if (last && last.url) radioCurrent = last;
+                } catch (e) {}
+            }
+        }
+        renderRadioList();
+        updateRadioUi();
+    }
+
+    function closeRadio() {
+        document.getElementById('radioModal').classList.remove('active');
+        if (document.getElementById('view-pos').classList.contains('active')) focusPosEntryPoint();
+    }
+
+    function renderRadioList() {
+        const box = document.getElementById('radioList');
+        if (!radioStations || !radioStations.length) {
+            box.innerHTML = `<div class="empty-state"><i class="fas fa-triangle-exclamation"></i>Nepavyko įkelti stočių sąrašo. Patikrinkite internetą ir atidarykite dar kartą.</div>`;
+            radioStations = null; // retry next time
+            return;
+        }
+        box.innerHTML = radioStations.map((st, i) => `
+            <button type="button" class="radio-station ${radioCurrent && radioCurrent.url === st.url ? 'active' : ''}" onclick="playRadioStation(${i})">
+                ${st.icon ? `<img src="${escapeHtml(st.icon)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '<i class="fas fa-radio" style="width:28px;text-align:center;opacity:0.4;"></i>'}
+                <span>${escapeHtml(st.name)}</span>
+                <span class="rs-sub">${escapeHtml(st.tags)}</span>
+            </button>`).join('');
+    }
+
+    function playRadioStation(i) {
+        const st = radioStations && radioStations[i];
+        if (!st) return;
+        radioCurrent = { uuid: st.uuid, name: st.name, url: st.url };
+        try { localStorage.setItem(RADIO_LAST_KEY, JSON.stringify(radioCurrent)); } catch (e) {}
+        radioAudio.src = st.url;
+        radioAudio.play().catch(() => updateRadioUi('Nepavyko paleisti — pasirinkite kitą stotį'));
+        renderRadioList();
+        updateRadioUi('Jungiamasi…');
+    }
+
+    function toggleRadio() {
+        if (!radioCurrent) return;
+        if (!radioAudio.paused) { radioAudio.pause(); return; }
+        // Live radio: reload the stream on resume so it plays "now", not from where it paused.
+        radioAudio.src = radioCurrent.url;
+        radioAudio.play().catch(() => updateRadioUi('Nepavyko paleisti — pasirinkite kitą stotį'));
+        updateRadioUi('Jungiamasi…');
+    }
+
+    function updateRadioUi(state) {
+        const playing = !radioAudio.paused && !radioAudio.ended;
+        const btn = document.getElementById('radioPlayBtn');
+        if (btn) btn.disabled = !radioCurrent;
+        const ic = document.getElementById('radioPlayIcon');
+        if (ic) ic.className = 'fas ' + (playing ? 'fa-pause' : 'fa-play');
+        const nm = document.getElementById('radioNowName');
+        if (nm) nm.textContent = radioCurrent ? radioCurrent.name : 'Pasirinkite stotį';
+        const stt = document.getElementById('radioNowState');
+        if (stt) stt.textContent = state || (radioCurrent ? (playing ? 'Groja' : 'Sustabdyta') : '—');
+        const pill = document.getElementById('weatherPill');
+        if (pill) pill.classList.toggle('radio-playing', playing);
     }
 
     async function showApp() {
