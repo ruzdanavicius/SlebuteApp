@@ -3739,6 +3739,10 @@
     // unread. The same error text already on screen is not stacked again,
     // and at most 3 errors stay up (the oldest goes first).
     function toast(msg, type='info', action=null) {
+        // Red (error) and amber (warn) messages also make a sound — see
+        // ALERT SOUNDS below. Played before the "same error already on
+        // screen" check, so scanning the same bad tag twice beeps twice.
+        if (type === 'error' || type === 'warn') { try { alertSound(type); } catch(e) { /* sound must never block the message */ } }
         const container = document.getElementById('toastContainer');
         const sticky = type === 'error';
         if (sticky) {
@@ -3787,6 +3791,77 @@
             o.connect(g); g.connect(audioCtx.destination);
             o.start(); o.stop(audioCtx.currentTime + 0.35);
         } catch(e) { /* audio not available yet — ignore */ }
+    }
+
+    /* ============================================================
+       ALERT SOUNDS
+       ------------------------------------------------------------
+       Anything that needs a look gets a sound, so a cashier mass-
+       scanning (storage, transfers, receiving) hears a problem without
+       watching the screen:
+         'error' — red messages: not found, not part of this transfer,
+                   failed saves, server errors.
+         'warn'  — amber / "not normal" messages: no stock, item only in
+                   storage, headed to another shop, already scanned.
+       Normal results (item added, saved, received) stay silent.
+       Every toast(.., 'error'|'warn') plays one automatically; inline
+       red/amber status lines and scan-triggered confirm() dialogs call
+       alertSound() themselves.
+       Sounds are made with Web Audio (no files to load or cache). The
+       two sounds and the volume are fixed here on purpose (owner's
+       choice, 2026-12-13): error = "Uh-oh", attention = "Xylophone".
+       ============================================================ */
+    // Each note: [frequency Hz, waveform, start offset s, length s].
+    const ALERT_SOUNDS = {
+        // "Uh-oh": two warm falling notes, each with a soft octave below.
+        // Holds for half its length before fading, so it reads as "wrong".
+        error: { hold: true, notes: [[392, 'triangle', 0, 0.22], [196, 'sine', 0, 0.22], [311, 'triangle', 0.22, 0.4], [156, 'sine', 0.22, 0.4]] },
+        // "Xylophone": bright rising C-E-G, each with a short overtone.
+        warn:  { hold: false, notes: [[1047, 'sine', 0, 0.25], [2094, 'sine', 0, 0.08], [1319, 'sine', 0.1, 0.25], [2638, 'sine', 0.1, 0.08], [1568, 'sine', 0.2, 0.45], [3136, 'sine', 0.2, 0.1]] }
+    };
+    const ALERT_VOLUME = 0.3;
+
+    // The browser only allows sound after the first tap/key on the page;
+    // a scanner's keystrokes count, and so does the login tap. Resuming on
+    // every tap/key also wakes a context the tablet suspended in the
+    // background.
+    function ensureAudio() {
+        try {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            return audioCtx;
+        } catch(e) { return null; }
+    }
+    ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, ensureAudio, { capture: true, passive: true }));
+
+    function playAlertNotes(sound) {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const t0 = ctx.currentTime + 0.01;
+        sound.notes.forEach(([freq, wave, at, len]) => {
+            const o = ctx.createOscillator();
+            const g = ctx.createGain();
+            o.type = wave; o.frequency.value = freq;
+            g.gain.setValueAtTime(0.0001, t0 + at);
+            g.gain.exponentialRampToValueAtTime(ALERT_VOLUME, t0 + at + (sound.hold ? 0.01 : 0.006));
+            if (sound.hold) g.gain.setValueAtTime(ALERT_VOLUME, t0 + at + len * 0.5);
+            g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + len);
+            o.connect(g); g.connect(ctx.destination);
+            o.start(t0 + at); o.stop(t0 + at + len + 0.02);
+        });
+    }
+
+    // One problem often shows twice (a red status line plus a toast), so a
+    // second sound within 400 ms is skipped — unless it's an error following
+    // a warn sound, which still plays.
+    let lastAlertSound = { at: 0, kind: null };
+    function alertSound(kind) {
+        const sound = ALERT_SOUNDS[kind];
+        if (!sound) return;
+        const now = Date.now();
+        if (now - lastAlertSound.at < 400 && (lastAlertSound.kind === 'error' || lastAlertSound.kind === kind)) return;
+        lastAlertSound = { at: now, kind };
+        try { playAlertNotes(sound); } catch(e) { /* no audio — the message is still on screen */ }
     }
 
     function money(n) { return `€${Number(n||0).toFixed(2)}`; }
@@ -5495,6 +5570,7 @@
        ============================================================ */
     function confirmSellOutOfStock(p, v) {
         const label = `${p.name} — ${v.colorName} / ${v.size}`;
+        alertSound('warn');
         if (confirm(`${label} ${t('oos.confirm_suffix')}`)) {
             addOversoldToCart(p, v);
         }
@@ -5533,6 +5609,7 @@
         if (!p || !v) return;
         const label = `${p.name} — ${v.colorName} / ${v.size}`;
         const msg = `${label} ${t('storage.confirm_move_prefix')} ${v.storageStock} ${t('storage.confirm_move_middle')} ${t('storage.confirm_move_suffix')}`;
+        alertSound('warn');
         if (confirm(msg)) {
             moveStorageToDisplayThenAddToCart(p, v, 1);
         }
@@ -5841,9 +5918,9 @@
     async function saveOverridePin() {
         const pin = document.getElementById('setOverridePinInput').value.trim();
         const msg = document.getElementById('setOverridePinMsg');
-        if (!/^[0-9]{4,6}$/.test(pin)) { msg.style.color = 'var(--danger-color)'; msg.textContent = t('setpin.bad_format'); return; }
+        if (!/^[0-9]{4,6}$/.test(pin)) { alertSound('error'); msg.style.color = 'var(--danger-color)'; msg.textContent = t('setpin.bad_format'); return; }
         const { error } = await sb.rpc('rpc_set_my_pin', { p_pin: pin });
-        if (error) { msg.style.color = 'var(--danger-color)'; msg.textContent = error.message; return; }
+        if (error) { alertSound('error'); msg.style.color = 'var(--danger-color)'; msg.textContent = error.message; return; }
         msg.style.color = 'var(--success-color)'; msg.textContent = t('setpin.saved');
         toast(t('setpin.saved'), 'success');
         setTimeout(() => closeModal('setOverridePinModal'), 900);
@@ -7325,7 +7402,7 @@
         if (!hit) {
             const status = document.getElementById('storageTabScanStatus');
             status.innerText = `${t('toast.no_product_found_prefix')} "${escapeHtml(code)}"`;
-            status.style.color = 'var(--danger-color)';
+            status.style.color = 'var(--danger-color)'; alertSound('error');
             document.getElementById('storageTabScanManualInput')?.focus();
             return;
         }
@@ -7347,13 +7424,13 @@
 
         if (direction === 'TO_STORAGE' && (loc.quantity - alreadyStaged) <= 0) {
             status.innerText = t('storage.nothing_on_display');
-            status.style.color = 'var(--danger-color)';
+            status.style.color = 'var(--danger-color)'; alertSound('error');
             document.getElementById('storageTabScanManualInput')?.focus();
             return;
         }
         if (direction === 'TO_DISPLAY' && ((loc.storage || 0) - alreadyStaged) <= 0) {
             status.innerText = t('storage.nothing_in_storage');
-            status.style.color = 'var(--danger-color)';
+            status.style.color = 'var(--danger-color)'; alertSound('error');
             document.getElementById('storageTabScanManualInput')?.focus();
             return;
         }
@@ -7427,7 +7504,7 @@
             toast(`${t('storage.batch_submitted_prefix')} ${okCount}`, 'success');
         } else {
             status.innerText = `${okCount} ${t('storage.batch_partial_prefix')} ${failCount} ${t('storage.batch_partial_suffix')}`;
-            status.style.color = 'var(--danger-color)';
+            status.style.color = 'var(--danger-color)'; alertSound('error');
             toast(status.innerText, 'warn');
         }
         storageTabPendingBatch = [];
@@ -7610,7 +7687,7 @@
             const cur = shopCountBatch[v.id];
             if (!cur) {
                 status.innerText = `${v.sku}: ${t('storage.count_remove_none')}`;
-                status.style.color = 'var(--danger-color)';
+                status.style.color = 'var(--danger-color)'; alertSound('error');
             } else {
                 if (--cur.qty <= 0) delete shopCountBatch[v.id];
                 saveShopCount();
@@ -8661,6 +8738,7 @@
         if (editing) buttons += `<button type="button" class="btn btn-ghost btn-sm" onclick="revertBarcodeField()"><i class="fas fa-rotate-left"></i> ${t('inv.barcode_clash_revert')}</button>`;
         box.innerHTML = `<span>${info.active ? t('inv.barcode_clash_active') : t('inv.delisted_code_prefix')} „${escapeHtml(info.name)}“.</span>${buttons}`;
         box.style.display = 'flex';
+        alertSound('warn');
     }
 
     function revertBarcodeField() {
@@ -10923,12 +11001,12 @@
         const item = ctx.items.find(it => it.sku && it.sku.toLowerCase() === code.toLowerCase());
         if (!item) {
             status.innerText = `"${code}" ${t('scantransfer.not_part_suffix')}`;
-            status.style.color = 'var(--danger-color)';
+            status.style.color = 'var(--danger-color)'; alertSound('error');
             return true;
         }
         if (item.scannedQty >= item.requiredQty) {
             status.innerText = `${item.sku} ${t('scantransfer.already_scanned_suffix')} (${item.requiredQty}/${item.requiredQty}).`;
-            status.style.color = 'var(--warning-text)';
+            status.style.color = 'var(--warning-text)'; alertSound('warn');
             return true;
         }
         item.scannedQty++;
@@ -11080,7 +11158,7 @@
         }
 
         status.innerText = `"${code}" ${t('scantransfer.not_part_suffix')}`;
-        status.style.color = 'var(--danger-color)';
+        status.style.color = 'var(--danger-color)'; alertSound('error');
         return true;
     }
 
@@ -11416,7 +11494,7 @@
         const { data, error } = await sb.rpc('rpc_lookup_order_for_refund', { p_order_number: orderNumber });
         if (error) {
             status.innerText = `${t(notFoundKey)} "${escapeHtml(orderNumber)}".`;
-            status.style.color = 'var(--danger-color)';
+            status.style.color = 'var(--danger-color)'; alertSound('error');
             return;
         }
         refundOrder = { ...data, items: (data.items || []).map(it => ({ ...it, selectedQty: 0 })) };
@@ -11693,12 +11771,12 @@
             const it = refundOrder.items.find(x => x.sku && x.sku.toLowerCase() === (code || '').toLowerCase());
             if (!it) {
                 status.innerText = `"${escapeHtml(code)}" ${t('returns.doesnt_belong_suffix')}`;
-                status.style.color = 'var(--danger-color)';
+                status.style.color = 'var(--danger-color)'; alertSound('error');
                 return;
             }
             if (it.is_clearance) {
                 status.innerText = t('returns.final_sale_blocked');
-                status.style.color = 'var(--danger-color)';
+                status.style.color = 'var(--danger-color)'; alertSound('error');
                 return;
             }
             const remaining = refundLineRemaining(it);
@@ -11746,7 +11824,7 @@
         }
         if (!hit && styleMatch) {
             status.innerText = `${code}: ${t('returns.style_no_sale')}`;
-            status.style.color = 'var(--danger-color)';
+            status.style.color = 'var(--danger-color)'; alertSound('error');
             return;
         }
 
