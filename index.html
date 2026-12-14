@@ -4754,6 +4754,7 @@
         }
     }
 
+    var scanCatalogRetrying = false;
     function resolveScan(rawCode, isHardwareScan) {
         const code = (rawCode || '').trim();
         if (!code) return;
@@ -4780,6 +4781,18 @@
             switchView('pos');
         }
         const hit = findVariantBySku(code);
+        // This till's product list can be behind: a style created, or stock
+        // received, on another device mid-shift isn't in it until a full
+        // reload (2026-12-13: 06-3 jacket had 2 on display, till said no
+        // stock). Before telling the cashier "not found" / "no stock", reload
+        // the catalogue once and try this same scan again.
+        if (!scanCatalogRetrying && (!hit || (availableStock(hit.variant) <= 0 && !((hit.variant.storageStock || 0) > 0)))) {
+            scanCatalogRetrying = true;
+            loadInventory().catch(() => {}).then(() => {
+                try { resolveScan(code, isHardwareScan); } finally { scanCatalogRetrying = false; }
+            });
+            return;
+        }
         // Routed through posScanOrSelectVariant, not addToCart directly:
         // if the exact scanned SKU shows 0 on display but has stock in
         // storage — most often because the garment is physically already
@@ -12600,6 +12613,7 @@
     let pendingInventoryPatches = [];
     let inventoryPatchTimer = null;
 
+    var newVariantReloadTimer = null;
     function applyInventoryRealtimePatch(row) {
         for (const prod of products) {
             for (const v of prod.variants) {
@@ -12629,10 +12643,11 @@
                 return prod.id;
             }
         }
-        // Variant not found locally (e.g. a brand-new product added on
-        // another device mid-shift) — nothing to patch. It'll show up on
-        // the next natural full reload (view switch, manual refresh);
-        // not worth a network round trip for this rare case.
+        // Variant not found locally (a brand-new product added on another
+        // device mid-shift): reload the catalogue shortly so it's known and
+        // sellable here (debounced, so a whole delivery = one reload).
+        if (newVariantReloadTimer) clearTimeout(newVariantReloadTimer);
+        newVariantReloadTimer = setTimeout(() => { newVariantReloadTimer = null; loadInventory().catch(() => {}); }, 3000);
         return null;
     }
 
