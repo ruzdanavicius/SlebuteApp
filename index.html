@@ -1002,6 +1002,8 @@
            modal's behavior or layout changes. */
         .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(36,20,28,0.55); backdrop-filter: blur(4px); display: flex; justify-content: center; align-items: center; opacity: 0; pointer-events: none; transition: 0.2s; z-index: 100; padding: 20px; transform: translateZ(0); will-change: opacity; }
         .modal-overlay.active { opacity: 1; pointer-events: all; }
+        @keyframes attentionPulse { 0%,100% { box-shadow: 0 0 0 0 rgba(120,52,82,0); } 50% { box-shadow: 0 0 0 6px rgba(120,52,82,0.35); } }
+        .attention-pulse { animation: attentionPulse 0.8s ease-in-out 3; }
         /* There are ~27 of these overlays in the DOM at all times. With
            backdrop-filter + will-change kept on the closed ones, Chrome keeps
            every one as a live full-screen blur layer — even at opacity 0 — and
@@ -2687,6 +2689,7 @@
             'refund.cash_word': 'cash',
             'refund.card_word': 'card',
             'refund.pay_first_hint': 'The refund is recorded only when you tap this button — pay out first, then tap.',
+            'returns.unfinished_confirm': 'The return is NOT finished{amt} — nothing has been saved yet.\n\nIf the customer already got the money, press Cancel and finish the return, otherwise tonight\'s till count will be off.\n\nClose anyway?',
             'refund.back_to_items': 'Back to items',
             'refund.terminal_failed': 'Terminal failed',
             'refund.terminal_failed_toast': 'Refund NOT recorded — the sale is unchanged. Try again or cancel.',
@@ -3176,6 +3179,7 @@
             'refund.cash_word': 'grynais',
             'refund.card_word': 'kortele',
             'refund.pay_first_hint': 'Grąžinimas užfiksuojamas tik paspaudus šį mygtuką — pirma išmokėkite, tada spauskite.',
+            'returns.unfinished_confirm': 'Grąžinimas NEUŽBAIGTAS{amt} — niekas dar neišsaugota.\n\nJei pirkėjas jau gavo pinigus, spauskite „Atšaukti“ ir užbaikite grąžinimą, kitaip vakare nesutaps kasa.\n\nVis tiek uždaryti?',
             'refund.back_to_items': 'Atgal prie prekių',
             'refund.terminal_failed': 'Terminale nepavyko',
             'refund.terminal_failed_toast': 'Grąžinimas NEužfiksuotas — pardavimas nepakeistas. Bandykite dar kartą arba atšaukite.',
@@ -11623,7 +11627,30 @@
         }
     }
 
-    function closeReturnsModal() {
+    // A return that has items picked but isn't recorded yet. Nothing is saved
+    // until the payout button (order returns) or "Confirm" (scan-only
+    // returns) is pressed; closing before that used to lose it silently —
+    // 2026-12-14 the customer got €36 back, the return was never saved and
+    // the till was off at close.
+    function returnsUnfinished() {
+        if (refundOrder) {
+            return refundStep !== 'done' && refundOrder.status === 'COMPLETED' && refundOrder.items.some(it => (it.selectedQty || 0) > 0);
+        }
+        return returnsQueue.length > 0;
+    }
+
+    function closeReturnsModal(force) {
+        if (force !== true && returnsModalOpen && returnsUnfinished()) {
+            const amt = refundOrder ? ` (${money(refundBreakdown().total)})` : '';
+            if (!confirm(t('returns.unfinished_confirm').replace('{amt}', amt))) {
+                const target = refundOrder
+                    ? (refundStep === 'payout' ? document.getElementById('refundPayoutBtn') : document.getElementById('returnsConfirmBtn'))
+                    : document.getElementById('returnsConfirmBtn');
+                if (target) { target.scrollIntoView({ block: 'center' }); target.classList.add('attention-pulse'); setTimeout(() => target.classList.remove('attention-pulse'), 2400); }
+                return;
+            }
+            try { track('return_abandoned', { step: refundStep, order: !!refundOrder }); } catch (e) {}
+        }
         returnsModalOpen = false;
         returnsQueue = [];
         refundOrder = null;
@@ -12226,7 +12253,7 @@
         btn.disabled = false; btn.innerHTML = `<i class="fas fa-check"></i> <span id="returnsConfirmLabel">${t('returns.confirm')}</span>`;
         if (failed === 0) {
             toast(`${returnsQueue.length} ${t('toast.items_returned_suffix')}`, 'success');
-            closeReturnsModal();
+            closeReturnsModal(true);
             await loadInventory();
         } else {
             toast(`${failed} ${t('toast.items_failed_suffix')}`, 'warn');
