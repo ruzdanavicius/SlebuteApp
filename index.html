@@ -6631,6 +6631,26 @@
         }
     }
 
+    // A 5% / 10% / special discount left selected on an EMPTY basket goes
+    // back to "Be nuolaidos" after 3 minutes, so the next customer isn't
+    // discounted by mistake (2026-12-16: someone pressed a discount and left
+    // it on; later sales went through discounted). A basket with items is
+    // never touched.
+    const IDLE_DISCOUNT_RESET_MS = 3 * 60 * 1000;
+    let idleDiscountSince = null;
+    setInterval(() => {
+        if (cart.length === 0 && basketDiscMode !== 'NONE') {
+            if (idleDiscountSince === null) idleDiscountSince = Date.now();
+            else if (Date.now() - idleDiscountSince >= IDLE_DISCOUNT_RESET_MS) {
+                idleDiscountSince = null;
+                discountOverridePin = null;
+                setBasketDiscMode('NONE');
+            }
+        } else {
+            idleDiscountSince = null;
+        }
+    }, 10000);
+
     function startNewSale() {
         cart = [];
         discountOverridePin = null; // approval doesn't carry to the next sale
