@@ -2682,6 +2682,7 @@
             'refund.terminal_short': 'Terminal “Refund” → key in',
             'refund.tick_both': 'Tick both parts to finish',
             'refund.all_paid_prefix': 'All paid out',
+            'refund.confirm_btn': 'Confirm return —',
             'refund.customer_paid': 'Customer paid',
             'refund.till_expected': 'Till expected cash',
             'refund.till_unchanged': 'Unchanged',
@@ -3172,6 +3173,7 @@
             'refund.terminal_short': 'Terminale „Grąžinimas“ → suveskite',
             'refund.tick_both': 'Pažymėkite abi dalis, kad užbaigtumėte',
             'refund.all_paid_prefix': 'Viskas išmokėta',
+            'refund.confirm_btn': 'Patvirtinti grąžinimą —',
             'refund.customer_paid': 'Klientas mokėjo',
             'refund.till_expected': 'Kasos laukiama suma',
             'refund.till_unchanged': 'Nesikeičia',
@@ -11876,7 +11878,7 @@
             const both = refundSplitTicks.cash && refundSplitTicks.card;
             btn.className = 'btn btn-payout cash';
             btn.disabled = !both;
-            btn.innerHTML = both ? `<i class="fas fa-check"></i> ${t('refund.all_paid_prefix')} ${money(b.total)}` : t('refund.tick_both');
+            btn.innerHTML = both ? `<i class="fas fa-check"></i> ${t('refund.confirm_btn')} ${money(b.total)}` : t('refund.tick_both');
             failBtn.classList.remove('hidden');
         } else if (b.cash > 0) {
             body.innerHTML = head + `
@@ -11887,7 +11889,7 @@
                 </div>`;
             btn.className = 'btn btn-payout cash';
             btn.disabled = false;
-            btn.innerHTML = `<i class="fas fa-check"></i> ${t('refund.paid_cash_prefix')} ${money(b.cash)} ${t('refund.paid_cash_suffix')}`;
+            btn.innerHTML = `<i class="fas fa-check"></i> ${t('refund.confirm_btn')} ${money(b.cash)}`;
             failBtn.classList.add('hidden');
         } else {
             body.innerHTML = head + `
@@ -11899,7 +11901,7 @@
                 ${b.method === 'GIFT_CARD' ? '' : `<div class="refund-steps"><b>${t('refund.terminal_steps_title')}</b><br>1. ${t('refund.terminal_step1')}<br>2. ${t('refund.terminal_step2')} <b>${b.card.toFixed(2)}</b><br>3. ${t('refund.terminal_step3')}</div>`}`;
             btn.className = 'btn btn-payout card';
             btn.disabled = false;
-            btn.innerHTML = `<i class="fas fa-check"></i> ${t('refund.card_done_prefix')} ${money(b.card)}`;
+            btn.innerHTML = `<i class="fas fa-check"></i> ${t('refund.confirm_btn')} ${money(b.card)}`;
             failBtn.classList.toggle('hidden', b.method === 'GIFT_CARD');
         }
         const paidNote = refundOrder.payment_method === 'SPLIT'
