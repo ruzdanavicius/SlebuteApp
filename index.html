@@ -871,8 +871,18 @@
         .ds-sold-table th, .ds-sold-table td { white-space: nowrap; }
         .ds-sold-table td.ds-item-cell { white-space: normal; min-width: 160px; }
         /* Daily Sales › Kasa (admin only): every cash in/out of the day's till. */
-        .ds-mode-tabs { max-width: 460px; margin: 0 0 14px; }
+        .ds-mode-tabs { max-width: 640px; margin: 0 0 14px; }
         .ds-mode-tabs .pay-tab { font-size: 0.85rem; padding: 11px 6px; }
+        /* Daily Sales › Išpardavimas (admin only): sale report. */
+        .srep-controls { display:flex; flex-wrap:wrap; gap:10px 24px; margin-bottom:14px; }
+        .srep-pills { display:flex; flex-wrap:wrap; gap:6px; }
+        .srep-pill { min-height:44px; padding: 8px 16px; border-radius:999px; border:1px solid rgba(36,22,30,0.14); background: var(--card-bg); color: var(--text-primary); font: inherit; font-size:0.85rem; font-weight:600; cursor:pointer; }
+        .srep-pill.active { background: var(--accent-color); border-color: var(--accent-color); color:#fff; }
+        .srep-groups { display:grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap:0 18px; }
+        .sale-line-table.srep-table th, .sale-line-table.srep-table td { padding-left: 7px; padding-right: 7px; }
+        .sale-line-table.srep-table td.ds-item-cell { min-width: 120px; }
+        .srep-table .num { text-align:right; font-variant-numeric: tabular-nums; }
+        @media (max-width: 700px) { .srep-tiles { grid-template-columns: 1fr; } }
         .till-layout { display:flex; flex-wrap:wrap; gap:18px; align-items:flex-start; }
         .till-main { flex: 999 1 560px; min-width: 0; }
         .till-side { flex: 1 1 260px; min-width: 240px; }
@@ -1581,7 +1591,7 @@
                     <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
                         <!-- Admin-only store picker: admins can read every store's sales (RLS is_admin()), but the view used to be pinned to the device's own store. -->
                         <select id="dailySalesLocation" class="form-input hidden" style="width:auto;" onchange="loadDailySalesDay(document.getElementById('dailySalesDate').value)"></select>
-                        <div class="day-nav">
+                        <div class="day-nav" id="dailySalesDayNav">
                             <button class="btn btn-ghost btn-sm" onclick="shiftDailySalesDay(-1)"><i class="fas fa-chevron-left"></i></button>
                             <input type="date" id="dailySalesDate" class="form-input" style="width:170px;" onchange="loadDailySalesDay(this.value)">
                             <button class="btn btn-ghost btn-sm" id="dailySalesNextBtn" onclick="shiftDailySalesDay(1)"><i class="fas fa-chevron-right"></i></button>
@@ -1590,11 +1600,12 @@
                         <button class="btn btn-primary btn-sm" onclick="quickCloseShiftFromDailySales()"><i class="fas fa-lock"></i> <span data-i18n="ds.close_shift">Close Shift</span></button>
                     </div>
                 </div>
-                <!-- Admin-only switch to the till's cash in/out view. Hidden for every other role. -->
+                <!-- Admin-only switch to the till's cash in/out view and the sale report. Hidden for every other role. -->
                 <div class="ds-wrap" id="dsModeTabsWrap" style="overflow:visible; padding-bottom:0; flex:0 0 auto;">
                     <div class="payment-tabs ds-mode-tabs hidden" id="dsModeTabs">
                         <div class="pay-tab active" id="dsModeSales" role="button" tabindex="0" onclick="setDailySalesMode('sales')" data-i18n="ds.mode_sales">Sales</div>
                         <div class="pay-tab" id="dsModeTill" role="button" tabindex="0" onclick="setDailySalesMode('till')" data-i18n="ds.mode_till">Till · cash in/out</div>
+                        <div class="pay-tab" id="dsModeSale" role="button" tabindex="0" onclick="setDailySalesMode('sale')" data-i18n="ds.mode_sale">Sale items</div>
                     </div>
                 </div>
                 <div class="ds-wrap" id="dailySalesWrap"></div>
@@ -2890,7 +2901,14 @@
             'req.scan_in': 'Scan In', 'req.admin_cancel': 'Admin cancel',
             'req.status_pending': 'Pending', 'req.status_accepted': 'Accepted', 'req.status_in_transit': 'In Transit',
             'req.status_completed': 'Completed', 'req.status_cancelled': 'Cancelled',
-            'ds.mode_sales': 'Sales', 'ds.mode_till': 'Till · cash in/out',
+            'ds.mode_sales': 'Sales', 'ds.mode_till': 'Till · cash in/out', 'ds.mode_sale': 'Sale items',
+            'srep.today': 'Today', 'srep.days7': '7 days', 'srep.days30': '30 days', 'srep.all_time': 'All time', 'srep.all_shops': 'All shops',
+            'srep.empty': 'Nothing on sale or sold on sale in this period.', 'srep.retry': 'Try again',
+            'srep.revenue_title': 'Revenue from sale items', 'srep.at_full_price': 'At full price it would be', 'srep.sold': 'Sold', 'srep.marked': 'Marked down in this period:',
+            'srep.on_rail': 'On sale now', 'srep.worth': 'Worth at sale price', 'srep.coming': 'in transit', 'srep.revenue': 'Revenue', 'srep.left_now': 'Left now',
+            'srep.by_pct': 'By discount', 'srep.by_shop': 'By shop', 'srep.other_price': 'Other price', 'srep.shop': 'Shop',
+            'srep.left_title': 'Still unsold', 'srep.left_sub': 'Longest on sale first. Stock as it is now, whatever period is chosen.', 'srep.left_none': 'Nothing left on sale.', 'srep.days': 'Days',
+            'srep.sold_title': 'Sold on sale', 'srep.sold_sub': 'Voided sales are not counted.', 'srep.sold_none': 'Nothing sold on sale in this period.', 'srep.last_sold': 'When', 'srep.show_all': 'Show all',
             'till.no_shift': 'The till was not opened on this day.', 'till.shift': 'Shift', 'till.status_open': 'Open — live',
             'till.expected': 'Should be in till', 'till.counted': 'Counted at close', 'till.difference': 'Difference',
             'till.short': 'Short', 'till.over': 'Over', 'till.match': 'Matches', 'till.not_closed': 'Not closed yet',
@@ -3392,7 +3410,14 @@
             'req.scan_in': 'Nusk. gavimą', 'req.admin_cancel': 'Administratoriaus atšaukimas',
             'req.status_pending': 'Laukiama', 'req.status_accepted': 'Priimta', 'req.status_in_transit': 'Pakeliui',
             'req.status_completed': 'Užbaigta', 'req.status_cancelled': 'Atšaukta',
-            'ds.mode_sales': 'Pardavimai', 'ds.mode_till': 'Kasa · pinigų judėjimas',
+            'ds.mode_sales': 'Pardavimai', 'ds.mode_till': 'Kasa · pinigų judėjimas', 'ds.mode_sale': 'Išpardavimas',
+            'srep.today': 'Šiandien', 'srep.days7': '7 dienos', 'srep.days30': '30 dienų', 'srep.all_time': 'Visas laikas', 'srep.all_shops': 'Visos parduotuvės',
+            'srep.empty': 'Šiuo laikotarpiu nukainotų prekių nėra.', 'srep.retry': 'Bandyti dar kartą',
+            'srep.revenue_title': 'Išpardavimo pajamos', 'srep.at_full_price': 'Pilna kaina būtų', 'srep.sold': 'Parduota', 'srep.marked': 'Nukainota per laikotarpį:',
+            'srep.on_rail': 'Dabar išpardavime', 'srep.worth': 'Vertė su nuolaida', 'srep.coming': 'pakeliui', 'srep.revenue': 'Pajamos', 'srep.left_now': 'Liko dabar',
+            'srep.by_pct': 'Pagal nuolaidą', 'srep.by_shop': 'Pagal parduotuvę', 'srep.other_price': 'Kita kaina', 'srep.shop': 'Parduotuvė',
+            'srep.left_title': 'Dar neparduota', 'srep.left_sub': 'Viršuje ilgiausiai nukainotos prekės. Likutis yra dabartinis, nepriklauso nuo laikotarpio.', 'srep.left_none': 'Nukainotų prekių neliko.', 'srep.days': 'Dienos',
+            'srep.sold_title': 'Parduota su nuolaida', 'srep.sold_sub': 'Anuliuoti pardavimai neįskaičiuoti.', 'srep.sold_none': 'Šiuo laikotarpiu nieko neparduota.', 'srep.last_sold': 'Kada', 'srep.show_all': 'Rodyti visas',
             'till.no_shift': 'Šią dieną kasa nebuvo atidaryta.', 'till.shift': 'Pamaina', 'till.status_open': 'Atidaryta — gyvai',
             'till.expected': 'Turėtų būti kasoje', 'till.counted': 'Suskaičiuota uždarant', 'till.difference': 'Skirtumas',
             'till.short': 'Trūksta', 'till.over': 'Perteklius', 'till.match': 'Sutampa', 'till.not_closed': 'Dar neuždaryta',
@@ -13709,6 +13734,14 @@
         document.getElementById('dailySalesNextBtn').disabled = isToday;
         document.getElementById('dailySalesLiveDot').classList.toggle('hidden', !isToday);
 
+        // Admin's sale report: its own period and shop pills, no day.
+        const isSaleReport = dailySalesMode === 'sale' && PROFILE && PROFILE.role === 'admin';
+        document.getElementById('dailySalesDayNav').classList.toggle('hidden', isSaleReport);
+        if (isSaleReport) {
+            document.getElementById('dailySalesLocation').classList.add('hidden');
+            ++dailySalesReqSeq;
+            return loadSaleReport(silent);
+        }
         // Admin's Kasa view: same store + day controls, different content.
         if (dailySalesMode === 'till' && PROFILE && PROFILE.role === 'admin') {
             ++dailySalesReqSeq; // drop any in-flight Sales answer for this view
@@ -13770,6 +13803,8 @@
         dailySalesMode = mode;
         document.getElementById('dsModeSales').classList.toggle('active', mode === 'sales');
         document.getElementById('dsModeTill').classList.toggle('active', mode === 'till');
+        document.getElementById('dsModeSale').classList.toggle('active', mode === 'sale');
+        document.getElementById('dailySalesLocation').classList.toggle('hidden', mode === 'sale' || !(PROFILE && PROFILE.role === 'admin') || STORES.length < 2);
         loadDailySalesDay(document.getElementById('dailySalesDate').value || todayDateStr());
     }
 
@@ -13977,6 +14012,133 @@
         tillEditingReview.delete(registerId);
         toast(t('toast.recorded'), 'success');
         loadTillDay(document.getElementById('dailySalesDate').value, true);
+    }
+
+    /* ---------- Daily Sales › Išpardavimas (admin only, read-only) ----------
+       What sold on sale in the chosen period, what it earned, and what is
+       still on the rail NOW (stock left never depends on the period). One call
+       to rpc_get_sale_report (admin-checked server-side) returns a row per
+       sale item x shop; every figure and the shop filter are added up here. */
+    let saleReportPeriod = '30';   // '1' | '7' | '30' | 'all'
+    let saleReportShop = null;     // store id, null = every shop
+    let saleReportData = null;
+    let saleReportSeq = 0;
+    const saleReportExpanded = new Set(); // 'left' | 'sold': lists shown in full
+    const SALE_REPORT_LIST_LIMIT = 40;
+
+    function setSaleReportPeriod(p) {
+        saleReportPeriod = p;
+        loadSaleReport();
+    }
+    function setSaleReportShop(id) {
+        saleReportShop = id;
+        renderSaleReport();
+    }
+    function expandSaleReportList(which) {
+        saleReportExpanded.add(which);
+        renderSaleReport();
+    }
+
+    async function loadSaleReport(silent = false) {
+        const wrap = document.getElementById('dailySalesWrap');
+        const reqId = ++saleReportSeq;
+        if (!silent || !saleReportData) wrap.innerHTML = `<div class="empty-state"><i class="fas fa-spinner fa-spin"></i>${t('common.loading')}</div>`;
+        let from = null;
+        if (saleReportPeriod !== 'all') {
+            const d = new Date();
+            d.setDate(d.getDate() - (Number(saleReportPeriod) - 1));
+            from = localDateStr(d);
+        }
+        const { data, error } = await sb.rpc('rpc_get_sale_report', { p_date_from: from, p_date_to: null });
+        if (reqId !== saleReportSeq || dailySalesMode !== 'sale') return; // moved on meanwhile
+        if (error) {
+            saleReportData = null;
+            wrap.innerHTML = `<div class="empty-state"><i class="fas fa-triangle-exclamation"></i>${escapeHtml(error.message)}<br><button class="btn btn-ghost btn-sm" style="margin-top:12px;" onclick="loadSaleReport()">${t('srep.retry')}</button></div>`;
+            return;
+        }
+        saleReportData = data;
+        renderSaleReport();
+    }
+
+    function renderSaleReport() {
+        const wrap = document.getElementById('dailySalesWrap');
+        if (!saleReportData) return;
+        hideStockPreview(); // a silent live refresh replaces the hovered row
+        const rows = (saleReportData.rows || []).filter(r => saleReportShop === null || r.location_id === saleReportShop);
+        const add = (list) => list.reduce((a, r) => {
+            const left = r.left_qty + r.coming_qty;
+            a.sold += r.sold_qty; a.revenue += Number(r.revenue); a.full += Number(r.full_value);
+            a.marked += r.marked_qty; a.left += left; a.coming += r.coming_qty; a.leftValue += left * Number(r.price);
+            return a;
+        }, { sold: 0, revenue: 0, full: 0, marked: 0, left: 0, coming: 0, leftValue: 0 });
+        const sum = add(rows);
+        const pcs = t('ds.hover_pcs');
+        const storeName = (id) => escapeHtml((STORES.find(s => s.id === id) || {}).name || '—');
+
+        const pill = (active, onclick, label) => `<button type="button" class="srep-pill${active ? ' active' : ''}" aria-pressed="${active}" onclick="${onclick}">${label}</button>`;
+        const controls = `<div class="srep-controls">
+            <div class="srep-pills">${[['1', 'srep.today'], ['7', 'srep.days7'], ['30', 'srep.days30'], ['all', 'srep.all_time']].map(([p, k]) => pill(saleReportPeriod === p, `setSaleReportPeriod('${p}')`, t(k))).join('')}</div>
+            ${STORES.length > 1 ? `<div class="srep-pills">${pill(saleReportShop === null, 'setSaleReportShop(null)', t('srep.all_shops'))}${STORES.map(s => pill(saleReportShop === s.id, `setSaleReportShop(${s.id})`, escapeHtml(s.name))).join('')}</div>` : ''}
+        </div>`;
+
+        if (!rows.length) {
+            wrap.innerHTML = `${controls}<div class="empty-state"><i class="fas fa-percent"></i>${t('srep.empty')}</div>`;
+            return;
+        }
+
+        // The four % buttons get a line each; typed prices share one line.
+        const presets = [30, 50, 70, 90];
+        const byPct = [...presets.map(p => ({ label: `−${p}%`, list: rows.filter(r => r.sale_pct === p) })),
+            { label: t('srep.other_price'), list: rows.filter(r => !presets.includes(r.sale_pct)) }].filter(g => g.list.length);
+        const byShop = saleReportShop === null && STORES.length > 1
+            ? STORES.map(s => ({ label: escapeHtml(s.name), list: rows.filter(r => r.location_id === s.id) })) : [];
+        const groupTable = (title, groups) => !groups.length ? '' : `<div class="section-card">
+            <h3>${title}</h3>
+            <div class="sale-line-table-wrap"><table class="sale-line-table srep-table">
+                <thead><tr><th></th><th class="num">${t('srep.sold')}</th><th class="num">${t('srep.revenue')}</th><th class="num">${t('srep.left_now')}</th></tr></thead>
+                <tbody>${groups.map(g => { const s = add(g.list); return `<tr><td><b>${g.label}</b></td><td class="num">${s.sold}</td><td class="num">${money(s.revenue)}</td><td class="num">${s.left}</td></tr>`; }).join('')}</tbody>
+            </table></div></div>`;
+
+        const productIds = new Set(products.map(p => p.id));
+        const itemCells = (r) => {
+            const hover = productIds.has(r.product_id)
+                ? ` ds-hoverable" onmouseenter="showStockPreview(event, ${r.product_id}, ${r.variant_id})" onmouseleave="hideStockPreview(100)" onclick="tapStockPreview(event, ${r.product_id}, ${r.variant_id})` : '';
+            return `<td class="ds-item-cell${hover}">${escapeHtml(r.product_name)} <span class="muted">${escapeHtml(r.base_barcode || '')}</span></td>
+                <td>${escapeHtml(r.color_name)} · ${escapeHtml(r.size)}</td>${saleReportShop === null ? `<td>${storeName(r.location_id)}</td>` : ''}
+                <td class="num">−${r.sale_pct}%</td><td class="num"><b>${money(r.price)}</b><br><s class="muted">${money(r.full_price)}</s></td>`;
+        };
+        const itemHead = `<th>${t('ds.col_item')}</th><th>${t('ds.col_color')} · ${t('ds.col_size')}</th>${saleReportShop === null ? `<th>${t('srep.shop')}</th>` : ''}<th class="num">%</th><th class="num">${t('ds.col_price')}</th>`;
+        const itemTable = (which, title, sub, list, head, cells, none) => {
+            const shown = saleReportExpanded.has(which) ? list : list.slice(0, SALE_REPORT_LIST_LIMIT);
+            return `<div class="section-card">
+                <h3 style="margin-bottom:2px;">${title}</h3>
+                <div class="muted" style="font-size:0.78rem; margin-bottom:8px;">${sub}</div>
+                ${!list.length ? `<p class="muted" style="font-size:0.85rem;">${none}</p>` : `
+                <div class="sale-line-table-wrap"><table class="sale-line-table ds-sold-table srep-table">
+                    <thead><tr>${itemHead}${head}</tr></thead>
+                    <tbody>${shown.map(r => `<tr>${itemCells(r)}${cells(r)}</tr>`).join('')}</tbody>
+                </table></div>
+                ${shown.length < list.length ? `<button class="btn btn-ghost btn-sm" style="margin-top:10px;" onclick="expandSaleReportList('${which}')">${t('srep.show_all')} (${list.length})</button>` : ''}`}
+            </div>`;
+        };
+        const left = rows.filter(r => r.left_qty + r.coming_qty > 0).sort((a, b) => (b.days_on_sale || 0) - (a.days_on_sale || 0));
+        const sold = rows.filter(r => r.sold_qty > 0).sort((a, b) => String(b.last_sold_at).localeCompare(String(a.last_sold_at)));
+
+        wrap.innerHTML = `${controls}
+            <div class="stat-grid srep-tiles">
+                <div class="stat-box"><div class="label">${t('srep.revenue_title')}</div><div class="value">${money(sum.revenue)}</div><div class="value-note">${t('srep.at_full_price')} ${money(sum.full)}</div></div>
+                <div class="stat-box"><div class="label">${t('srep.sold')}</div><div class="value">${sum.sold} ${pcs}</div><div class="value-note">${t('srep.marked')} ${sum.marked} ${pcs}</div></div>
+                <div class="stat-box"><div class="label">${t('srep.on_rail')}</div><div class="value">${sum.left} ${pcs}</div><div class="value-note">${t('srep.worth')} ${money(sum.leftValue)}${sum.coming ? ` · ${t('srep.coming')} ${sum.coming}` : ''}</div></div>
+            </div>
+            <div class="srep-groups">${groupTable(t('srep.by_pct'), byPct)}${groupTable(t('srep.by_shop'), byShop)}</div>
+            ${itemTable('left', `${t('srep.left_title')} (${sum.left})`, t('srep.left_sub'), left,
+                `<th class="num">${t('ds.col_qty')}</th><th class="num">${t('srep.days')}</th>`,
+                r => `<td class="num">${r.left_qty + r.coming_qty}${r.coming_qty ? `<br><span class="muted">${t('srep.coming')} ${r.coming_qty}</span>` : ''}</td><td class="num">${r.days_on_sale ?? '—'}</td>`,
+                t('srep.left_none'))}
+            ${itemTable('sold', `${t('srep.sold_title')} (${sum.sold})`, t('srep.sold_sub'), sold,
+                `<th class="num">${t('ds.col_qty')}</th><th class="num">${t('ds.col_total')}</th><th class="num">${t('srep.last_sold')}</th>`,
+                r => `<td class="num">${r.sold_qty}</td><td class="num"><b>${money(r.revenue)}</b></td><td class="num">${localDateStr(r.last_sold_at)}</td>`,
+                t('srep.sold_none'))}`;
     }
 
     function prefetchDailySalesDay(locId, dateStr, delta) {
