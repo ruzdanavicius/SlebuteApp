@@ -287,6 +287,46 @@
         .sale-msg { border-radius:12px; padding:12px 14px; margin-top:12px; font-size:0.9rem; background: var(--success-tint); }
         .sale-msg.err { background: var(--danger-tint); color: var(--danger-color); font-weight:600; }
         .sale-msg .btn { margin-top:8px; }
+        /* Sale panel under a size row in Prekių valdymas, sale rows, label print bar */
+        .icon-btn-sm.sale-tag-btn { width:32px; height:32px; background: var(--accent-tint); color: var(--accent-color); }
+        .size-row-existing .sre-main.with-tag { flex-direction:row; align-items:center; gap:10px; }
+        .size-row-existing.sale-open, .sre-sale-row.sale-open { box-shadow: inset 0 0 0 2px var(--accent-color); }
+        .sale-open .icon-btn-sm.sale-tag-btn, .icon-btn-sm.sale-tag-btn:hover { background: var(--accent-color); color:#fff; }
+        .sale-panel { position:sticky; left:0; box-sizing:border-box; display:flex; flex-wrap:wrap; gap:18px 26px; background: var(--card-bg); border:2px solid var(--accent-color); border-radius:14px; padding:18px 20px; margin: 0 0 10px; }
+        .sale-panel-col { flex:1 1 280px; min-width:0; display:flex; flex-direction:column; gap:12px; }
+        .sale-panel-head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:4px 12px; }
+        .sale-panel-head h3 { font-size:1.1rem; margin:0; }
+        .sale-panel-head .muted { font-size:0.82rem; }
+        .sale-panel .sale-other { margin:0; }
+        .sale-panel .sale-pcts { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); }
+        .sale-panel-preview { min-height:110px; display:flex; align-items:center; justify-content:center; background: var(--input-bg); border-radius:10px; padding:10px; }
+        .sale-panel-preview canvas { width:100%; max-width:440px; border-radius:6px; display:block; }
+        .sale-panel-actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:auto; }
+        .sale-panel-actions .btn { min-height:48px; justify-content:center; }
+        .sale-panel-actions .btn-primary { flex:1 1 auto; }
+        #salePanelNotes { display:flex; flex-direction:column; gap:8px; }
+        #salePanelNotes .sale-msg { margin:0; }
+        .sale-note { background: var(--accent-tint); color: var(--accent-color); border-radius:10px; padding:10px 12px; font-size:0.85rem; font-weight:600; }
+        .sale-note.warn { background: var(--warning-bg); color: var(--warning-text); }
+        .sre-sale-row { display:flex; flex-wrap:wrap; align-items:center; gap:10px; background: var(--danger-tint); border-radius:9px; padding:8px 10px; margin:0 0 8px 34px; font-size:0.86rem; }
+        .sre-sale-row .sale-badge { margin:0; font-size:0.74rem; padding:3px 7px; }
+        .sre-sale-name { flex:1 1 160px; }
+        .sre-sale-qty { min-width:52px; text-align:right; }
+        .sale-label-bar { position:sticky; top:0; z-index:5; }
+        .sale-bar { display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; border-radius:12px; padding:12px 14px; margin-bottom:12px; background: var(--accent-tint); font-size:0.9rem; box-shadow:0 4px 14px var(--shadow-color); }
+        .sale-bar > div { flex:1 1 220px; }
+        .sale-bar.err { background: var(--danger-tint); } .sale-bar.err > i { color: var(--danger-color); }
+        .sale-bar.ok { background: var(--success-tint); } .sale-bar.ok > i { color: var(--success-color); }
+        .sale-old-body { display:flex; flex-direction:column; gap:10px; margin-top:12px; }
+        .sale-old-btn { justify-content:space-between; min-height:54px; font-size:1.05rem; }
+        .srep-pick { width:20px; height:20px; accent-color: var(--accent-color); cursor:pointer; }
+        .srep-table tr.picked td { background: var(--accent-tint); }
+        .srep-copies { display:inline-flex; align-items:center; gap:4px; }
+        .srep-copies .icon-btn-sm.icon-btn-sm { width:34px; height:34px; font-size:0.8rem; }
+        .srep-copies b { min-width:24px; text-align:center; }
+        .srep-pick-bar { position:sticky; bottom:0; z-index:4; display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; background: var(--text-primary); color:#fff; border-radius:12px; padding:12px 14px; margin-top:12px; font-size:0.88rem; }
+        .srep-pick-bar > div { flex:1 1 220px; }
+        .srep-pick-bar .btn { background:#fff; color: var(--accent-color); min-height:46px; }
         .sale-log { font-size:0.85rem; margin-top:12px; }
         .sale-log div { display:flex; justify-content:space-between; gap:10px; padding:7px 2px; border-bottom: var(--glass-border); }
         .nosize-badge { display:inline-block; font-size:0.6rem; font-weight:700; letter-spacing:0.03em; background: var(--warning-bg); color: var(--warning-text); border-radius:4px; padding:1px 5px; margin-bottom:3px; }
@@ -1568,6 +1608,7 @@
                                 <input type="checkbox" id="countModeCheckbox" onchange="onCountModeToggle()">
                                 <span data-i18n="inv.count_mode">Stock count mode — quantities go straight into the shop's stock (not via Transfers)</span>
                             </label>
+                            <div class="sale-label-bar"></div>
                             <div id="colorBlocksContainer"></div>
                             <button class="btn btn-ghost btn-block" id="addColorBottomBtn" style="margin-top:12px; padding:12px;" onclick="addColorBlock()"><i class="fas fa-plus"></i> <span data-i18n="inv.add_new_color">Add new color</span></button>
                         </div>
@@ -2213,41 +2254,13 @@
         </div>
     </div>
 
-    <!-- MARK DOWN MODAL — split N units off a variant into a new, separately
-         barcoded clearance variant with its own price. Manager/admin only
-         (Manage Catalog is itself gated to that role — see navInventory
-         visibility); reachable only from the tag icon on a variant row in
-         Manage Catalog (size-row-existing), never from the POS checkout
-         screen. Per-store, same as Adjust/quick-add on that row. -->
-    <div class="modal-overlay" id="markdownModal">
+    <!-- OLD LABEL OF AN ITEM NOW ON SALE — see offerSaleInstead(). -->
+    <div class="modal-overlay" id="saleOldLabelModal">
         <div class="modal-box narrow">
-            <div class="close-modal" onclick="closeModal('markdownModal')"><i class="fas fa-times"></i></div>
+            <div class="close-modal" onclick="closeModal('saleOldLabelModal')"><i class="fas fa-times"></i></div>
             <div class="vm-content">
-                <h2 data-i18n="markdown.title">Mark Down</h2>
-                <p class="muted" id="markdownVariantLabel" style="font-size:0.85rem; margin-bottom:16px;">—</p>
-                <div class="form-group">
-                    <label data-i18n="markdown.qty_label">How many units?</label>
-                    <input type="number" class="form-input" id="markdownQty" min="1" value="1">
-                </div>
-                <div class="form-group">
-                    <label data-i18n="markdown.price_label">New price (€)</label>
-                    <input type="text" inputmode="decimal" class="form-input" id="markdownPrice">
-                </div>
-                <div class="form-group">
-                    <label data-i18n="markdown.reason_label">Reason</label>
-                    <select class="form-input" id="markdownReason">
-                        <option value="DAMAGED" data-i18n="markdown.reason_damaged">Damaged</option>
-                        <option value="FLOOR_MODEL" data-i18n="markdown.reason_floor_model">Floor model</option>
-                        <option value="END_OF_SEASON" data-i18n="markdown.reason_end_of_season">End of season</option>
-                        <option value="OTHER" data-i18n="markdown.reason_other">Other</option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label data-i18n="adjust.notes_label">Notes (optional)</label>
-                    <input type="text" class="form-input" id="markdownNotes">
-                </div>
-                <p class="muted" style="font-size:0.78rem; margin-bottom:10px;" data-i18n="markdown.hint">This prints a new label — the marked-down units get their own barcode, so the register never has to guess which price a scan means.</p>
-                <button class="btn btn-primary btn-block" onclick="confirmMarkdown()"><i class="fas fa-tag"></i> <span data-i18n="markdown.apply">Move to Sale</span></button>
+                <h2 data-i18n="oldlabel.title">This item is now on sale</h2>
+                <div id="saleOldLabelBody" class="sale-old-body"></div>
             </div>
         </div>
     </div>
@@ -2868,14 +2881,7 @@
             'sale.print_failed': 'The price is changed, but the label did not print. Fix the printer, then press "Print label".', 'sale.reprint': 'Print label',
             'sale.undone': 'Back to full price', 'sale.undone_old_label': 'Stick the new full-price label over the sale label.',
             'sale.net_error': 'Connection problem. Scan the item again to check whether it was marked down.', 'sale.today': 'Just marked down',
-            'markdown.title': 'Mark Down', 'markdown.mark_down_title': 'Mark down some units',
-            'markdown.qty_label': 'How many units?', 'markdown.price_label': 'New price (€)',
-            'markdown.reason_label': 'Reason', 'markdown.reason_damaged': 'Damaged',
-            'markdown.reason_floor_model': 'Floor model', 'markdown.reason_end_of_season': 'End of season',
-            'markdown.reason_other': 'Other',
-            'markdown.hint': "This prints a new label — the marked-down units get their own barcode, so the register never has to guess which price a scan means.",
-            'markdown.apply': 'Move to Sale', 'markdown.moved_toast_suffix': 'unit(s) moved to sale at',
-            'markdown.undo_title': 'Undo markdown', 'markdown.undo_title_full': 'Return to Full Price',
+            'markdown.qty_label': 'How many units?', 'markdown.undo_title': 'Undo markdown', 'markdown.undo_title_full': 'Return to Full Price',
             'markdown.undo_apply': 'Return to Full Price', 'markdown.undo_success': 'Returned to full price.',
             'labelmodal.title': 'Print Labels', 'labelmodal.print_all': 'Print All',
             'labelmodal.just_saved_subtitle': 'Just added/updated — set copies, then print.',
@@ -2929,6 +2935,18 @@
             'req.status_pending': 'Pending', 'req.status_accepted': 'Accepted', 'req.status_in_transit': 'In Transit',
             'req.status_completed': 'Completed', 'req.status_cancelled': 'Cancelled',
             'ds.mode_sales': 'Sales', 'ds.mode_till': 'Till · cash in/out', 'ds.mode_sale': 'Sale items',
+            'spanel.open': 'Put on sale', 'spanel.deeper': 'Mark down further', 'spanel.one': '1 piece', 'spanel.all_in': 'All:', 'spanel.all_shops': 'All, both shops',
+            'spanel.which_shop': 'Which shop?', 'spanel.arrived': 'Arrived {n} days ago', 'spanel.cost': 'cost', 'spanel.storage': '{n} more in storage. Not included until moved to the shop floor.',
+            'spanel.pick_pct': 'Choose a discount to see the label', 'spanel.confirm': 'Put on sale and print', 'spanel.cancel': 'Cancel', 'spanel.below_cost': 'The price is below cost',
+            'spanel.carry': 'Labels to take to the other shop:', 'spanel.stock_changed': 'The stock has just changed, so nothing was marked down. Check the numbers and try again.',
+            'spanel.net_error': 'Connection problem. Check below whether the items are already on sale before trying again.',
+            'spanel.on_sale': 'On sale', 'spanel.in_storage': 'in storage', 'spanel.reserved': 'reserved',
+            'spanel.printing': 'Printing label {n} of {total}…', 'spanel.printed_all': 'Labels printed:', 'spanel.printed_part': '{done} of {total} labels printed.',
+            'spanel.price_safe': 'The items are already on sale. Their price will not change again.', 'spanel.print_rest': 'Print the rest', 'spanel.print_timeout': 'The printer is not answering.',
+            'oldlabel.title': 'This item is now on sale', 'oldlabel.text': 'No full-price pieces are left on display. If the label is an old one, sell at the sale price.',
+            'oldlabel.sell': 'Sell for', 'oldlabel.no': 'Do not sell', 'oldlabel.other': 'It is not a sale item',
+            'srep.list_all': 'All', 'srep.list_today': 'Added today', 'srep.copies': 'Labels', 'srep.copies_less': 'Fewer labels', 'srep.copies_more': 'More labels', 'srep.pick_all': 'Select all shown',
+            'srep.picked': 'Items selected:', 'srep.print_labels': 'Print labels', 'srep.no_product': 'Not in the catalogue, cannot print the label:',
             'srep.today': 'Today', 'srep.days7': '7 days', 'srep.days30': '30 days', 'srep.all_time': 'All time', 'srep.all_shops': 'All shops',
             'srep.empty': 'Nothing on sale or sold on sale in this period.', 'srep.retry': 'Try again',
             'srep.revenue_title': 'Revenue from sale items', 'srep.at_full_price': 'At full price it would be', 'srep.sold': 'Sold', 'srep.marked': 'Marked down in this period:',
@@ -3381,14 +3399,7 @@
             'sale.print_failed': 'Kaina pakeista, bet etiketė neatspausdinta. Sutvarkykite spausdintuvą ir spauskite „Spausdinti etiketę“.', 'sale.reprint': 'Spausdinti etiketę',
             'sale.undone': 'Grąžinta pilna kaina', 'sale.undone_old_label': 'Užklijuokite naują pilnos kainos etiketę ant išpardavimo etiketės.',
             'sale.net_error': 'Ryšio klaida. Nuskenuokite prekę dar kartą ir patikrinkite, ar ji nukainota.', 'sale.today': 'Ką tik nukainota',
-            'markdown.title': 'Nukainoti', 'markdown.mark_down_title': 'Nukainoti dalį prekių',
-            'markdown.qty_label': 'Kiek vienetų?', 'markdown.price_label': 'Nauja kaina (€)',
-            'markdown.reason_label': 'Priežastis', 'markdown.reason_damaged': 'Pažeista',
-            'markdown.reason_floor_model': 'Vitrinos pavyzdys', 'markdown.reason_end_of_season': 'Sezono pabaiga',
-            'markdown.reason_other': 'Kita',
-            'markdown.hint': 'Bus atspausdinta nauja etiketė — nukainotiems vienetams priskiriamas savas brūkšninis kodas, todėl kasoje niekada nereikės spėlioti, kuri kaina teisinga.',
-            'markdown.apply': 'Perkelti į išpardavimą', 'markdown.moved_toast_suffix': 'vnt. perkelta į išpardavimą už',
-            'markdown.undo_title': 'Atšaukti nukainojimą', 'markdown.undo_title_full': 'Grąžinti į pilną kainą',
+            'markdown.qty_label': 'Kiek vienetų?', 'markdown.undo_title': 'Atšaukti nukainojimą', 'markdown.undo_title_full': 'Grąžinti į pilną kainą',
             'markdown.undo_apply': 'Grąžinti į pilną kainą', 'markdown.undo_success': 'Grąžinta į pilną kainą.',
             'labelmodal.title': 'Spausdinti etiketes', 'labelmodal.print_all': 'Spausdinti visas',
             'labelmodal.just_saved_subtitle': 'Ką tik pridėta/atnaujinta — nustatykite kiekius ir spausdinkite.',
@@ -3442,6 +3453,18 @@
             'req.status_pending': 'Laukiama', 'req.status_accepted': 'Priimta', 'req.status_in_transit': 'Pakeliui',
             'req.status_completed': 'Užbaigta', 'req.status_cancelled': 'Atšaukta',
             'ds.mode_sales': 'Pardavimai', 'ds.mode_till': 'Kasa · pinigų judėjimas', 'ds.mode_sale': 'Išpardavimas',
+            'spanel.open': 'Į išpardavimą', 'spanel.deeper': 'Nuleisti kainą dar labiau', 'spanel.one': '1 vienetas', 'spanel.all_in': 'Visi:', 'spanel.all_shops': 'Visi, abi parduotuvės',
+            'spanel.which_shop': 'Kurioje parduotuvėje?', 'spanel.arrived': 'Gauta prieš {n} d.', 'spanel.cost': 'savikaina', 'spanel.storage': 'Sandėlyje dar {n} vnt. Neįtraukiama, kol neperkelta į prekybos salę.',
+            'spanel.pick_pct': 'Pasirinkite nuolaidą ir matysite etiketę', 'spanel.confirm': 'Į išpardavimą ir spausdinti', 'spanel.cancel': 'Atšaukti', 'spanel.below_cost': 'Kaina žemesnė už savikainą',
+            'spanel.carry': 'Etiketės, kurias reikės nunešti:', 'spanel.stock_changed': 'Likutis ką tik pasikeitė, todėl niekas nepakeista. Patikrinkite skaičius ir bandykite dar kartą.',
+            'spanel.net_error': 'Ryšio klaida. Prieš bandydami dar kartą patikrinkite, ar prekės jau išpardavime.',
+            'spanel.on_sale': 'Išpardavime', 'spanel.in_storage': 'sandėlyje', 'spanel.reserved': 'rezervuota',
+            'spanel.printing': 'Spausdinama etiketė {n} iš {total}…', 'spanel.printed_all': 'Atspausdinta etikečių:', 'spanel.printed_part': 'Atspausdinta etikečių: {done} iš {total}.',
+            'spanel.price_safe': 'Prekės jau išpardavime, jų kaina antrą kartą nesikeis.', 'spanel.print_rest': 'Spausdinti likusias', 'spanel.print_timeout': 'Spausdintuvas neatsako.',
+            'oldlabel.title': 'Ši prekė jau išpardavime', 'oldlabel.text': 'Pilna kaina prekyboje jos nebeliko. Jei etiketė sena, parduokite išpardavimo kaina.',
+            'oldlabel.sell': 'Parduoti už', 'oldlabel.no': 'Neparduoti', 'oldlabel.other': 'Tai ne išpardavimo prekė',
+            'srep.list_all': 'Visos', 'srep.list_today': 'Pridėta šiandien', 'srep.copies': 'Etiketės', 'srep.copies_less': 'Mažiau etikečių', 'srep.copies_more': 'Daugiau etikečių', 'srep.pick_all': 'Pažymėti visas rodomas',
+            'srep.picked': 'Pažymėta prekių:', 'srep.print_labels': 'Spausdinti etiketes', 'srep.no_product': 'Prekės nėra kataloge, etiketės atspausdinti negalima:',
             'srep.today': 'Šiandien', 'srep.days7': '7 dienos', 'srep.days30': '30 dienų', 'srep.all_time': 'Visas laikas', 'srep.all_shops': 'Visos parduotuvės',
             'srep.empty': 'Šiuo laikotarpiu nukainotų prekių nėra.', 'srep.retry': 'Bandyti dar kartą',
             'srep.revenue_title': 'Išpardavimo pajamos', 'srep.at_full_price': 'Pilna kaina būtų', 'srep.sold': 'Parduota', 'srep.marked': 'Nukainota per laikotarpį:',
@@ -3862,7 +3885,6 @@
     let paymentMethod = 'CASH';
     let pickupMethod = 'CARD';
     let currentAdjustTarget = null;  // {variantId, locationId, label}
-    let currentMarkdownTarget = null;      // {variantId, locationId, label}
     let currentUndoMarkdownTarget = null;  // {variantId, locationId, label}
     let currentPickupRequestId = null;
     let currentMovementType = 'CASH_IN';
@@ -4895,6 +4917,8 @@
         if (returnsModalOpen) { handleReturnScan(code); return; }
         // Put-on-sale window open: a scan picks the item to mark down, it never sells it.
         if (document.getElementById('saleModal').classList.contains('active')) { handleSaleScan(code); return; }
+        // A till question is still open: answer it first, so no scanned item is lost unnoticed.
+        if (document.getElementById('saleOldLabelModal').classList.contains('active')) { alertSound('warn'); return; }
         // Storage tab is a self-contained scan-in/scan-out screen while
         // it's the active view — a scan there moves stock, it never adds
         // to a sale (the cart isn't even visible on that screen). This
@@ -5900,13 +5924,16 @@
        storage (browsing, bulk moves, scan-in/out) still lives only in
        the Storage tab — this is scoped to exactly the SKU just scanned.
        ============================================================ */
-    function posScanOrSelectVariant(productOrId, variantIdOrObj) {
+    function posScanOrSelectVariant(productOrId, variantIdOrObj, skipSaleOffer = false) {
         let p, v;
         if (typeof productOrId === 'object') { p = productOrId; v = variantIdOrObj; }
         else { p = products.find(x => x.id === productOrId); v = p ? p.variants.find(x => x.id === variantIdOrObj) : null; }
         if (!p || !v) return;
 
         if (availableStock(v) > 0) { addToCart(p, v); return; }
+
+        // Its pieces were put on sale: the label just has not been changed yet.
+        if (!skipSaleOffer && !isRemoteView() && offerSaleInstead(p, v)) return;
 
         // "Sell it anyway" (storage → display in one tap) is an own-store
         // exception only — in a remote view there's no local sale to rescue,
@@ -7462,6 +7489,9 @@
             el.textContent = qty;
             el.className = 'sre-qty ' + (qty <= 0 ? 'zero' : (qty <= 2 ? 'low' : ''));
         });
+        const tag = row.querySelector('.sale-tag-btn');
+        if (tag) tag.style.visibility = hasDisplayStock(found.stockByLocation) ? '' : 'hidden';
+        if (salePanel && salePanel.variantId === variantId) renderSalePanel();
     }
 
     let colorBlockSeq = 0;
@@ -9128,7 +9158,7 @@
         document.getElementById('colorBlocksContainer').innerHTML = '';
         Object.entries(byColor).forEach(([colorName, info]) => {
             const blockId = addColorBlock(colorName, info.colorHex, info.sizes[0] && info.sizes[0].colorId);
-            info.sizes.sort((a, b) => compareSizes(a.size, b.size));
+            info.sizes.sort((a, b) => compareSizes(a.size, b.size) || a.isClearance - b.isClearance || Number(b.price) - Number(a.price));
             info.sizes.forEach(v => addSizeRow(blockId, {
                 size: v.size, sku: v.sku, price: v.price, costPrice: v.costPrice, existing: true,
                 variantId: v.id, colorId: v.colorId, stockByLocation: v.stockByLocation,
@@ -9145,6 +9175,8 @@
         // A style with a price but nothing else yet: show that price on a blank row.
         if (!p.variants.length && !(p.emptyColors || []).length && p.defaultPrice != null) addColorBlock();
         restoreDraftRows(keptDrafts);
+        renderSalePanel(); // still open on this style after a reload of the form
+        renderSaleLabelBar();
         renderProductsList();
         refreshSaveButton();
         setAutosaveStatus('');
@@ -9522,10 +9554,10 @@
         // A saved colour WITH sizes: removing only the block from the screen left
         // every size live in the database (it came back on reload). Delist them all,
         // exactly like the per-size trash does, behind the same stock guard.
-        if (block.dataset.colorId && block.querySelector('.size-row-existing')) { await delistWholeColour(block); return; }
+        if (block.dataset.colorId && block.querySelector('.size-row-existing, .sre-sale-row')) { await delistWholeColour(block); return; }
         // A colour that was saved ahead of its sizes exists in the database on its
         // own — removing its (size-less) block removes that row too.
-        if (block.dataset.colorId && !block.querySelector('.size-row-existing')) {
+        if (block.dataset.colorId && !block.querySelector('.size-row-existing, .sre-sale-row')) {
             const colorId = parseInt(block.dataset.colorId);
             const { error } = await sb.from('product_colors').delete().eq('id', colorId);
             if (error) { toast(error.message, 'error'); return; }
@@ -9534,6 +9566,8 @@
         }
         block.remove();
     }
+
+    function hasDisplayStock(byLocation) { return STORES.some(s => ((byLocation || {})[s.id] || {}).quantity > 0); }
 
     function addSizeRow(blockId, prefill = {}) {
         const block = document.getElementById(blockId);
@@ -9550,11 +9584,11 @@
             row.className = 'size-row-existing';
             row.dataset.variantId = prefill.variantId;
             row.dataset.label = prefill.contextLabel || '';
-            // Mark-down / undo-markdown lives here — per store, same as
-            // quick-add and Adjust on this row — because a markdown always
-            // needs a new label printed (the print-label icon right next to
-            // it), and this is the screen that prints labels. Never shown on
-            // the POS checkout screen; see openProduct().
+            if (prefill.isClearance) { // sale pieces: one line per shop, under their own size
+                const v = findVariantById(prefill.variantId)?.variant;
+                if (v) rowsContainer.insertAdjacentHTML('beforeend', saleRowsHTML(v));
+                return;
+            }
             const stockCells = STORES.map(s => {
                 const loc = (prefill.stockByLocation || {})[s.id] || { quantity: 0 };
                 const qty = loc.quantity;
@@ -9563,9 +9597,6 @@
                 const incomingBadge = incomingQty > 0
                     ? `<span class="sre-incoming-badge" title="${t('inv.incoming_badge_title')}">+${incomingQty} ${t('inv.incoming_badge_suffix')}</span>`
                     : '';
-                const markdownBtn = !canMarkToSale() ? '' : prefill.isClearance
-                    ? `<button class="icon-btn-sm" onclick="openUndoMarkdownModal(${prefill.variantId}, '${escapeHtml(prefill.contextLabel||'')}', ${s.id})" title="${t('markdown.undo_title')} — ${escapeHtml(s.name)}"><i class="fas fa-rotate-left"></i></button>`
-                    : `<button class="icon-btn-sm" onclick="openMarkdownModal(${prefill.variantId}, '${escapeHtml(prefill.contextLabel||'')}', ${Number(prefill.price)||0}, ${s.id})" title="${t('markdown.mark_down_title')} — ${escapeHtml(s.name)}"><i class="fas fa-tag"></i></button>`;
                 const staged = editingProductId ? ((pendingStock[editingProductId] || {})[`${prefill.variantId}:${s.id}`] || 0) : 0;
                 return `<div class="sre-stock" data-store-id="${s.id}">
                     <span class="sre-loc">${escapeHtml(s.name)}</span>
@@ -9574,13 +9605,15 @@
                     ${incomingBadge}
                     <button class="icon-btn-sm" onclick="stepStock(${prefill.variantId}, ${s.id}, -1, this)" title="${t('inv.stock_minus_title')} — ${escapeHtml(s.name)}"><i class="fas fa-minus"></i></button>
                     <button class="icon-btn-sm" onclick="stepStock(${prefill.variantId}, ${s.id}, 1, this)" title="${t('inv.stock_plus_title')} — ${escapeHtml(s.name)}"><i class="fas fa-plus"></i></button>
-                    ${markdownBtn}
                 </div>`;
             }).join('');
             row.innerHTML = `
-                <div class="sre-main">
-                    <div class="sre-size">${escapeHtml(prefill.size||'')} ${prefill.isClearance ? `<span class="sale-badge" title="${escapeHtml(prefill.clearanceReason||'')}">${t('pos.sale_badge')}</span>` : ''}</div>
-                    <div class="sre-sub">${escapeHtml(prefill.sku||'')}</div>
+                <div class="sre-main with-tag">
+                    ${canMarkToSale() ? `<button type="button" class="icon-btn-sm sale-tag-btn" style="${hasDisplayStock(prefill.stockByLocation) ? '' : 'visibility:hidden;'}" ${Number(prefill.price) > 0 ? '' : `disabled`} onclick="toggleSalePanel(${prefill.variantId})" title="${t('spanel.open')}" aria-label="${t('spanel.open')}: ${escapeHtml(prefill.size||'')}"><i class="fas fa-tag"></i></button>` : ''}
+                    <div>
+                        <div class="sre-size">${escapeHtml(prefill.size||'')}</div>
+                        <div class="sre-sub">${escapeHtml(prefill.sku||'')}</div>
+                    </div>
                 </div>
                 <div class="sre-price-group">
                     <div class="sre-field">
@@ -10077,7 +10110,7 @@
         // and the real colours/sizes are only known once the items are in
         // hand. Such a style stays off the POS grid (hasSizes()) and is
         // flagged "Be dydžių" in the style list until sizes are added.
-        const hasExistingVariants = document.querySelectorAll('#colorBlocksContainer .size-row-existing').length > 0;
+        const hasExistingVariants = document.querySelectorAll('#colorBlocksContainer .size-row-existing, #colorBlocksContainer .sre-sale-row').length > 0;
         const savedWithoutSizes = variants.length === 0 && !hasExistingVariants;
 
         // Price/cost typed into an already-saved size row used to be dropped
@@ -10885,7 +10918,7 @@
     // leaves the remaining sizes in place and the screen is reloaded to show the truth.
     async function delistWholeColour(block) {
         const colourName = block.querySelector('.color-name-input').value.trim() || block.dataset.origName || '';
-        const ids = [...block.querySelectorAll('.size-row-existing')].map(r => parseInt(r.dataset.variantId)).filter(Boolean);
+        const ids = [...new Set([...block.querySelectorAll('.size-row-existing, .sre-sale-row')].map(r => parseInt(r.dataset.variantId)).filter(Boolean))];
         const all = products.flatMap(p => p.variants);
         const units = ids.reduce((sum, id) => { const v = all.find(x => x.id === id); return sum + (v ? variantOpenUnits(v) : 0); }, 0);
         if (units > 0) { delistBlockedToast(units); return; }
@@ -11124,49 +11157,6 @@
        it scans, sells, and shows up in search exactly like any other, the
        only difference is is_clearance=true and its own price/sku.
        ============================================================ */
-    function openMarkdownModal(variantId, label, currentPrice, locationId = null) {
-        const loc = locationId || VIEW_LOCATION_ID;
-        currentMarkdownTarget = { variantId, locationId: loc, label };
-        document.getElementById('markdownVariantLabel').innerText = `${label} — ${t('adjust.at_label')} ${STORES.find(s=>s.id===loc)?.name||''}`;
-        document.getElementById('markdownQty').value = 1;
-        document.getElementById('markdownPrice').value = currentPrice ? Number(currentPrice).toFixed(2) : '';
-        document.getElementById('markdownReason').value = 'OTHER';
-        document.getElementById('markdownNotes').value = '';
-        document.getElementById('markdownModal').classList.add('active');
-    }
-
-    async function confirmMarkdown() {
-        if (!currentMarkdownTarget) return;
-        const qty = parseInt(document.getElementById('markdownQty').value);
-        if (!qty || qty <= 0) { toast(t('toast.enter_qty_add'), 'warn'); return; }
-        const price = parseMoney(document.getElementById('markdownPrice').value);
-        if (isNaN(price) || price < 0) { toast(t('toast.enter_valid_price'), 'warn'); return; }
-        const reason = document.getElementById('markdownReason').value;
-        const notes = document.getElementById('markdownNotes').value.trim() || null;
-
-        const { data, error } = await sb.rpc('rpc_mark_to_sale', {
-            p_variant_id: currentMarkdownTarget.variantId,
-            p_location_id: currentMarkdownTarget.locationId,
-            p_quantity: qty,
-            p_price: price,
-            p_reason: reason,
-            p_notes: notes
-        });
-        if (error) { toast(error.message, 'error'); return; }
-        toast(`${qty} ${t('markdown.moved_toast_suffix')} €${price.toFixed(2)}.`, 'success');
-
-        closeModal('markdownModal');
-        await loadInventory();
-        if (editingProductId) loadProductForEdit(editingProductId);
-
-        // Queue a label for the brand-new SKU — it doesn't exist as a
-        // physical barcode anywhere yet until this prints. This is exactly
-        // what pendingLabelsBtn/Print Labels (right here in Manage Catalog)
-        // is for, so the markdown → label step never leaves this screen.
-        const ctx = findVariantContext(data.variant_id);
-        if (ctx) addToPendingLabels([{ ...ctx, copies: qty }]);
-    }
-
     /* ============================================================
        PUT ON SALE (Į išpardavimą) — design approved 2026-12-17.
        Scan one garment -> tap a % -> that single unit moves to its own sale
@@ -11365,6 +11355,302 @@
             `<div><span>${escapeHtml(c.baseBarcode)} ${escapeHtml(c.productName)} · ${escapeHtml(c.colorName)} · ${escapeHtml(c.size)}</span><span style="white-space:nowrap;"><s class="muted">${money(c.originalPrice)}</s> <b>${money(c.price)}</b> <span class="sale-badge" style="margin:0;">−${c.salePct}%</span></span></div>`).join('') : '';
     }
 
+    /* ============================================================
+       SALE PANEL IN PREKIŲ VALDYMAS (design A, approved 2026-12-17).
+       The tag icon beside a size opens this panel under its row: one piece,
+       every piece in one shop, or every piece in both → pick a % → all of
+       them move in ONE all-or-nothing call (rpc_mark_group_to_sale) and one
+       label prints per piece. Display stock only. On a sale row the same
+       panel marks the pieces down further. The scan-first window above stays
+       the way to do it at the till.
+       ============================================================ */
+    let salePanel = null; // { variantId, scope: 'one' | 'all' | store id, shop, pct, price, typed, msg, arrived, busy }
+    let salePanelSeq = 0;
+
+    // Shops that have this item on display right now.
+    function saleUnits(v) {
+        return STORES.map(s => ({ id: s.id, name: s.name, qty: ((v.stockByLocation || {})[s.id] || {}).quantity || 0 })).filter(s => s.qty > 0);
+    }
+    function saleLabelZpl(v, pct, price) {
+        const rootSku = v.sku.replace(/-S(\d{1,2}[A-Z]?|ALE-[0-9a-f]{4})$/, '');
+        return buildVariantLabelZpl({ ...findVariantContext(v.id), sku: `${rootSku}-S${pct}`, price, originalPrice: saleBasePrice(v), salePct: pct });
+    }
+
+    async function toggleSalePanel(variantId) {
+        if (!canMarkToSale() || (salePanel && salePanel.busy)) return;
+        if (salePanel && salePanel.variantId === variantId) { closeSalePanel(); return; }
+        // A price typed in the row but not saved yet must count before any % is worked out.
+        if (styleHasPendingEdits() && !(await flushStyleEdits({ includeFocused: true }))) return;
+        const me = salePanel = { variantId, scope: 'one', shop: DEVICE_LOCATION_ID, pct: null, price: null, typed: '', msg: '', arrived: null, busy: false };
+        renderSalePanel();
+        document.getElementById('salePanel')?.scrollIntoView({ block: 'nearest' });
+        const hit = findVariantById(variantId);
+        const { data } = await sb.from('stock_adjustments').select('created_at').eq('reason', 'ARRIVAL')
+            .eq('variant_id', (hit && hit.variant.sourceVariantId) || variantId).order('created_at', { ascending: false }).limit(1);
+        if (salePanel !== me || !data || !data.length) return;
+        me.arrived = data[0].created_at;
+        const facts = document.getElementById('salePanelFacts');
+        if (facts && hit) facts.innerText = salePanelFacts(hit.variant);
+    }
+
+    function closeSalePanel() {
+        salePanel = null;
+        renderSalePanel();
+    }
+
+    function salePanelFacts(v) {
+        const out = [];
+        if (salePanel.arrived) out.push(tillFmt('spanel.arrived', { n: Math.max(0, Math.round((new Date(todayDateStr()) - new Date(localDateStr(salePanel.arrived))) / 86400000)) }));
+        if (Number(v.costPrice) > 0) out.push(`${t('spanel.cost')} ${money(v.costPrice)}`);
+        return out.join(' · ');
+    }
+
+    // What the main button would mark down, exactly as sent to the server.
+    function salePanelLines(v) {
+        const units = saleUnits(v), s = salePanel.scope;
+        return units.filter(u => s === 'all' || u.id === (s === 'one' ? salePanel.shop : s))
+            .map(u => ({ location_id: u.id, quantity: s === 'one' ? 1 : u.qty, expected: u.qty }));
+    }
+
+    function renderSalePanel() {
+        document.getElementById('salePanel')?.remove();
+        document.querySelectorAll('#colorBlocksContainer .sale-open').forEach(r => r.classList.remove('sale-open'));
+        if (!salePanel) return;
+        const hit = findVariantById(salePanel.variantId);
+        const rows = document.querySelectorAll(`#colorBlocksContainer [data-variant-id="${salePanel.variantId}"]`);
+        const units = hit ? saleUnits(hit.variant) : [];
+        if (!rows.length || !units.length) { salePanel = null; return; }
+        const { variant: v } = hit;
+        const total = units.reduce((a, u) => a + u.qty, 0);
+        // Stock may have changed since the panel was opened: keep only choices that still exist.
+        if (!units.some(u => u.id === salePanel.shop)) salePanel.shop = units[0].id;
+        if (total < 2 || (salePanel.scope === 'all' && units.length < 2) || (typeof salePanel.scope === 'number' && !units.some(u => u.id === salePanel.scope && u.qty > 1))) salePanel.scope = 'one';
+        const pill = (on, call, label) => `<button type="button" class="srep-pill${on ? ' active' : ''}" aria-pressed="${on}" onclick="${call}">${label}</button>`;
+        const scopes = [pill(salePanel.scope === 'one', `setSalePanelScope('one')`, t('spanel.one')),
+            ...units.filter(u => u.qty > 1).map(u => pill(salePanel.scope === u.id, `setSalePanelScope(${u.id})`, `${t('spanel.all_in')} ${escapeHtml(u.name)} (${u.qty})`)),
+            ...(units.length > 1 ? [pill(salePanel.scope === 'all', `setSalePanelScope('all')`, `${t('spanel.all_shops')} (${total})`)] : [])];
+        const storage = STORES.reduce((a, s) => a + (((v.stockByLocation || {})[s.id] || {}).storage || 0), 0);
+
+        const el = document.createElement('div');
+        el.id = 'salePanel';
+        el.className = 'sale-panel';
+        el.innerHTML = `
+            <div class="sale-panel-col">
+                <div class="sale-panel-head"><h3>${t('sale.title')}: ${escapeHtml(v.colorName)}, ${escapeHtml(v.size)}</h3><span class="muted" id="salePanelFacts">${escapeHtml(salePanelFacts(v))}</span></div>
+                ${total > 1 ? `<div class="srep-pills">${scopes.join('')}</div>` : `<div>${t('spanel.one')}, ${escapeHtml(units[0].name)}</div>`}
+                ${total > 1 && salePanel.scope === 'one' && units.length > 1 ? `<div class="srep-pills"><span style="align-self:center; font-size:0.85rem;">${t('spanel.which_shop')}</span>${units.map(u => pill(salePanel.shop === u.id, `setSalePanelShop(${u.id})`, `${escapeHtml(u.name)} (${u.qty})`)).join('')}</div>` : ''}
+                <div class="sale-pcts">${SALE_PCTS.map(pct => {
+                    const price = salePriceFor(v, pct);
+                    return `<button type="button" class="sale-pct" data-pct="${pct}" ${price > 0 && price < Number(v.price) ? '' : 'disabled'} onclick="pickSalePanelPct(${pct})"><b>−${pct}%</b>€${price}</button>`;
+                }).join('')}</div>
+                <div class="sale-other"><label for="salePanelPrice">${t('sale.other_price')}</label>
+                    <input type="text" inputmode="decimal" class="form-input" id="salePanelPrice" autocomplete="off" value="${escapeHtml(salePanel.typed)}" oninput="typeSalePanelPrice(this.value)" onkeydown="if(event.key==='Enter') event.preventDefault();"></div>
+                ${storage ? `<p class="muted" style="font-size:0.82rem;">${tillFmt('spanel.storage', { n: storage })}</p>` : ''}
+            </div>
+            <div class="sale-panel-col">
+                <span class="muted" style="font-size:0.82rem;">${t('sale.preview')}</span>
+                <div id="salePanelPreview" class="sale-panel-preview"></div>
+                <div id="salePanelNotes"></div>
+                <div class="sale-panel-actions">
+                    <button type="button" class="btn btn-primary" id="salePanelConfirm" onclick="confirmSalePanel()"><i class="fas fa-print"></i> <span></span></button>
+                    <button type="button" class="btn btn-ghost" onclick="closeSalePanel()">${t('spanel.cancel')}</button>
+                </div>
+            </div>`;
+        rows.forEach(r => r.classList.add('sale-open'));
+        rows[rows.length - 1].after(el);
+        // On a narrow screen the size rows scroll sideways; the panel stays within what is visible.
+        const grid = el.closest('.sre-grid');
+        if (grid) el.style.width = grid.clientWidth + 'px';
+        refreshSalePanel();
+    }
+
+    // Everything that follows the chosen price, without rebuilding the price field being typed in.
+    async function refreshSalePanel() {
+        const hit = salePanel && findVariantById(salePanel.variantId);
+        const btn = document.getElementById('salePanelConfirm');
+        if (!hit || !btn) return;
+        const { variant: v } = hit, { pct, price, typed, msg, busy } = salePanel, seq = ++salePanelSeq;
+        document.querySelectorAll('#salePanel .sale-pct').forEach(b => b.classList.toggle('active', !typed && Number(b.dataset.pct) === pct));
+        const lines = salePanelLines(v);
+        btn.disabled = !pct || busy;
+        btn.querySelector('span').innerText = `${t('spanel.confirm')} (${lines.reduce((a, l) => a + l.quantity, 0)})`;
+        const away = lines.filter(l => l.location_id !== DEVICE_LOCATION_ID);
+        document.getElementById('salePanelNotes').innerHTML =
+            (msg ? `<div class="sale-msg err">${escapeHtml(msg)}</div>` : '')
+            + (pct && Number(v.costPrice) > 0 && price < Number(v.costPrice) ? `<div class="sale-note warn"><i class="fas fa-triangle-exclamation"></i> ${t('spanel.below_cost')} (${money(v.costPrice)})</div>` : '')
+            + (away.length ? `<div class="sale-note"><i class="fas fa-truck"></i> ${saleCarryText(away.map(l => ({ locationId: l.location_id, n: l.quantity })))}</div>` : '');
+        const holder = document.getElementById('salePanelPreview');
+        if (!pct) { holder.innerHTML = `<span class="muted">${t('spanel.pick_pct')}</span>`; return; }
+        const zpl = await saleLabelZpl(v, pct, price);
+        if (seq === salePanelSeq && holder.isConnected) holder.replaceChildren(zplToCanvas(zpl));
+    }
+
+    function setSalePanelScope(scope) { if (salePanel && !salePanel.busy) { Object.assign(salePanel, { scope, msg: '' }); renderSalePanel(); } }
+    function setSalePanelShop(shop) { if (salePanel && !salePanel.busy) { Object.assign(salePanel, { shop, msg: '' }); renderSalePanel(); } }
+    function pickSalePanelPct(pct) {
+        const hit = salePanel && !salePanel.busy && findVariantById(salePanel.variantId);
+        if (!hit) return;
+        document.getElementById('salePanelPrice').value = '';
+        Object.assign(salePanel, { pct, price: salePriceFor(hit.variant, pct), typed: '', msg: '' });
+        refreshSalePanel();
+    }
+    function typeSalePanelPrice(raw) {
+        const hit = salePanel && !salePanel.busy && findVariantById(salePanel.variantId);
+        if (!hit) return;
+        const price = round2(parseMoney(raw));
+        const pct = price > 0 && price < Number(hit.variant.price) ? Math.floor((1 - price / saleBasePrice(hit.variant)) * 100 + 1e-6) : 0;
+        Object.assign(salePanel, { typed: raw.trim(), msg: '' }, pct >= 1 ? { pct, price } : { pct: null, price: null });
+        refreshSalePanel();
+    }
+
+    async function confirmSalePanel() {
+        const hit = salePanel && findVariantById(salePanel.variantId);
+        if (!hit || !salePanel.pct || salePanel.busy) return;
+        const me = salePanel, ctx = findVariantContext(me.variantId), lines = salePanelLines(hit.variant);
+        me.busy = true; me.msg = '';
+        refreshSalePanel();
+        let data, error;
+        try {
+            ({ data, error } = await sb.rpc('rpc_mark_group_to_sale', { p_variant_id: me.variantId, p_lines: lines, p_price: me.price, p_sale_pct: me.pct }));
+        } catch (e) { error = e; }
+        me.busy = false;
+        if (error) {
+            me.msg = isNetworkError(error) ? t('spanel.net_error') : /STOCK_CHANGED/.test(error.message) ? t('spanel.stock_changed') : error.message;
+            alertSound('warn');
+        } else {
+            // Labels are built from the server's answer, own shop first, one per piece.
+            const label = { ...ctx, sku: data.sku, price: Number(data.price), originalPrice: Number(data.original_price), salePct: data.sale_pct };
+            const own = l => l.location_id === DEVICE_LOCATION_ID ? 0 : 1;
+            addSaleLabels(data.lines.slice().sort((a, b) => own(a) - own(b)).flatMap(l => Array.from({ length: l.quantity }, () => ({ ctx: label, locationId: l.location_id }))), true);
+            if (salePanel === me) salePanel = null;
+        }
+        await loadInventory();
+        if (editingProductId === ctx.productId) loadProductForEdit(editingProductId);
+        else renderSalePanel();
+    }
+
+    // "Blogai parduodama" on the dashboard: open the style here with the panel already open.
+    async function openSalePanelFromDashboard(variantId, locationId) {
+        const hit = findVariantById(variantId);
+        if (!hit || !canMarkToSale()) return;
+        await switchView('inventory');
+        await openStyleFromList(hit.product.id);
+        if (editingProductId !== hit.product.id) return;
+        if (!salePanel || salePanel.variantId !== variantId) await toggleSalePanel(variantId);
+        if (salePanel && salePanel.variantId === variantId) setSalePanelShop(locationId);
+    }
+
+    // Sale pieces shown under their own size: one line per shop and price.
+    function saleRowsHTML(v) {
+        const shops = STORES.map(s => ({ s, loc: (v.stockByLocation || {})[s.id] || {} }))
+            .filter(x => (x.loc.quantity || 0) + (x.loc.storage || 0) + (x.loc.reserved || 0) > 0);
+        const label = escapeHtml(`${v.colorName} / ${v.size}`);
+        return (shops.length ? shops : [{ s: null, loc: {} }]).map(({ s, loc }, i) => {
+            const extra = [loc.storage ? `${t('spanel.in_storage')} ${loc.storage}` : '', loc.reserved ? `${t('spanel.reserved')} ${loc.reserved}` : ''].filter(Boolean).join(' · ');
+            const admin = canMarkToSale() && s && loc.quantity > 0;
+            return `<div class="sre-sale-row" data-variant-id="${v.id}" title="${escapeHtml(v.sku)}">
+                <span class="sale-badge">${v.salePct ? `−${v.salePct}%` : t('pos.sale_badge')}</span>
+                <span class="sre-sale-name"><b>${escapeHtml(v.size)}</b> · ${t('spanel.on_sale')}${s ? `, ${escapeHtml(s.name)}` : ''}${extra ? ` <span class="muted">${extra}</span>` : ''}</span>
+                <span>${v.originalPrice ? `<s class="muted">${money(v.originalPrice)}</s> ` : ''}<b>${money(v.price)}</b></span>
+                <b class="sre-sale-qty">${loc.quantity || 0} ${t('ds.hover_pcs')}</b>
+                ${admin ? `<button type="button" class="icon-btn-sm sale-tag-btn" onclick="toggleSalePanel(${v.id})" title="${t('spanel.deeper')}" aria-label="${t('spanel.deeper')}"><i class="fas fa-tag"></i></button>` : ''}
+                <button type="button" class="icon-btn-sm" onclick="openPrintLabelModal(${v.id})" title="${t('labelmodal.print_label_title')}" aria-label="${t('labelmodal.print_label_title')}"><i class="fas fa-print"></i></button>
+                ${admin && v.sourceVariantId ? `<button type="button" class="icon-btn-sm" onclick="openUndoMarkdownModal(${v.id}, '${label}', ${s.id})" title="${t('markdown.undo_title_full')}" aria-label="${t('markdown.undo_title_full')}"><i class="fas fa-rotate-left"></i></button>` : ''}
+                ${i === 0 ? `<button type="button" class="icon-btn-sm icon-btn-danger style-delete-trash hidden" onclick="confirmDelistVariant(${v.id}, '${label}')" title="${t('inv.delist_title')}"><i class="fas fa-trash"></i></button>` : ''}
+            </div>`;
+        }).join('');
+    }
+
+    /* ---------- Sale label printing: one queue for the panel and the list ----------
+       One print job per label, so after a printer error only the labels that
+       did not print are sent again. Kept until printed or dismissed. */
+    let saleLabels = { queue: [], items: [], done: 0, marked: false, busy: false, error: null };
+
+    function saleCarryText(list) {
+        const n = {};
+        list.forEach(x => { n[x.locationId] = (n[x.locationId] || 0) + x.n; });
+        return `${t('spanel.carry')} ${Object.entries(n).map(([id, c]) => `${escapeHtml(STORES.find(s => s.id === Number(id))?.name || '')} (${c})`).join(', ')}`;
+    }
+
+    function addSaleLabels(items, marked = false) {
+        if (!saleLabels.busy && !saleLabels.queue.length) saleLabels = { queue: [], items: [], done: 0, marked: false, busy: false, error: null };
+        saleLabels.queue.push(...items);
+        saleLabels.items.push(...items);
+        saleLabels.marked = saleLabels.marked || marked;
+        return runSaleLabels();
+    }
+
+    async function runSaleLabels() {
+        const job = saleLabels;
+        if (job.busy) return;
+        job.busy = true; job.error = null;
+        while (job.queue.length) {
+            renderSaleLabelBar();
+            try {
+                const zpl = await buildVariantLabelZpl(job.queue[0].ctx, 1);
+                let timer;
+                await Promise.race([printZplLabel(zpl), new Promise((_, no) => { timer = setTimeout(() => no(new Error(t('spanel.print_timeout'))), 20000); })]).finally(() => clearTimeout(timer));
+                job.queue.shift();
+                job.done++;
+            } catch (e) {
+                job.error = e.message;
+                alertSound('warn');
+                break;
+            }
+        }
+        job.busy = false;
+        renderSaleLabelBar();
+    }
+
+    function dismissSaleLabels() {
+        if (saleLabels.busy) return;
+        saleLabels = { queue: [], items: [], done: 0, marked: false, busy: false, error: null };
+        renderSaleLabelBar();
+    }
+
+    function renderSaleLabelBar() {
+        const j = saleLabels, total = j.items.length;
+        const away = j.items.filter(x => x.locationId !== DEVICE_LOCATION_ID).map(x => ({ locationId: x.locationId, n: 1 }));
+        const close = `<button type="button" class="icon-btn-sm" onclick="dismissSaleLabels()" title="${t('common.close')}" aria-label="${t('common.close')}"><i class="fas fa-times"></i></button>`;
+        const html = !total ? ''
+            : j.error ? `<div class="sale-bar err" role="alert"><i class="fas fa-triangle-exclamation"></i><div><b>${tillFmt('spanel.printed_part', { done: j.done, total })}</b><br>${j.marked ? `${t('spanel.price_safe')} ` : ''}<span class="muted">${escapeHtml(j.error)}</span></div>
+                <button type="button" class="btn btn-primary" onclick="runSaleLabels()"><i class="fas fa-print"></i> ${t('spanel.print_rest')} (${j.queue.length})</button>${close}</div>`
+            : j.busy ? `<div class="sale-bar" role="status"><i class="fas fa-spinner fa-spin"></i><div><b>${tillFmt('spanel.printing', { n: Math.min(j.done + 1, total), total })}</b></div></div>`
+            : `<div class="sale-bar ok" role="status"><i class="fas fa-check"></i><div><b>${t('spanel.printed_all')} ${j.done}</b>${away.length ? `<br>${saleCarryText(away)}` : ''}</div>${close}</div>`;
+        document.querySelectorAll('.sale-label-bar').forEach(el => { el.innerHTML = html; });
+    }
+
+    /* ---------- Old full-price label of an item now on sale (till) ----------
+       The piece was moved to its sale SKU but still wears the old label. That
+       SKU has nothing on display any more, so instead of "out of stock" offer
+       the sale price. Returns false when there is nothing on sale to offer. */
+    let saleOldLabel = null;
+    function offerSaleInstead(p, v) {
+        const root = v.isClearance ? v.sourceVariantId : v.id;
+        const options = !root ? [] : p.variants.filter(x => x.isClearance && x.sourceVariantId === root && x.id !== v.id && availableStock(x) > 0);
+        if (!options.length) return false;
+        saleOldLabel = { product: p, variant: v };
+        document.getElementById('saleOldLabelBody').innerHTML = `
+            <p>${escapeHtml(p.base_barcode || '')} ${escapeHtml(p.name)}, ${escapeHtml(v.colorName)}, ${escapeHtml(v.size)}. ${t('oldlabel.text')}</p>
+            ${options.sort((a, b) => Number(b.price) - Number(a.price)).map(x => `<button type="button" class="btn btn-primary btn-block sale-old-btn" onclick="sellSaleInstead(${x.id})"><span>${t('oldlabel.sell')} ${money(x.price)}</span>${x.salePct ? `<span>−${x.salePct}%</span>` : ''}</button>`).join('')}
+            <button type="button" class="btn btn-ghost btn-block" onclick="closeModal('saleOldLabelModal')">${t('oldlabel.no')}</button>
+            <button type="button" class="till-link" style="min-height:40px;" onclick="sellFullPriceAnyway()">${t('oldlabel.other')} (${money(v.price)})</button>`;
+        document.getElementById('saleOldLabelModal').classList.add('active');
+        document.activeElement?.blur?.(); // a scanner's Enter must never press one of these buttons
+        alertSound('warn');
+        return true;
+    }
+    function sellSaleInstead(variantId) {
+        const p = saleOldLabel && saleOldLabel.product;
+        closeModal('saleOldLabelModal');
+        const v = p && p.variants.find(x => x.id === variantId);
+        if (v && availableStock(v) > 0) addToCart(p, v);
+    }
+    function sellFullPriceAnyway() {
+        closeModal('saleOldLabelModal');
+        if (saleOldLabel) posScanOrSelectVariant(saleOldLabel.product, saleOldLabel.variant, true);
+    }
+
     function openUndoMarkdownModal(variantId, label, locationId = null) {
         const loc = locationId || VIEW_LOCATION_ID;
         currentUndoMarkdownTarget = { variantId, locationId: loc, label };
@@ -11388,6 +11674,9 @@
         });
         if (error) { toast(error.message, 'error'); return; }
         toast(t('markdown.undo_success'), 'success');
+        // These pieces still wear the sale label: print their full-price one.
+        const undone = currentUndoMarkdownTarget, root = findVariantById(undone.variantId)?.variant.sourceVariantId, full = root && findVariantContext(root);
+        if (full) addSaleLabels(Array.from({ length: qty }, () => ({ ctx: full, locationId: undone.locationId })));
 
         closeModal('undoMarkdownModal');
         await loadInventory();
@@ -14212,7 +14501,7 @@
         loadTillDay(document.getElementById('dailySalesDate').value, true);
     }
 
-    /* ---------- Daily Sales › Išpardavimas (admin only, read-only) ----------
+    /* ---------- Daily Sales › Išpardavimas (admin only; changes nothing, can reprint labels) ----------
        What sold on sale in the chosen period, what it earned, and what is
        still on the rail NOW (stock left never depends on the period). One call
        to rpc_get_sale_report (admin-checked server-side) returns a row per
@@ -14221,6 +14510,12 @@
     let saleReportShop = null;     // store id, null = every shop
     let saleReportData = null;
     let saleReportSeq = 0;
+    // Label reprint from "Dar neparduota": which rows are ticked, how many labels each.
+    const salePicked = new Set();       // saleRowKey()
+    const salePickCopies = new Map();   // saleRowKey() -> labels, when changed from the default
+    let salePickShown = [];             // rows on screen now; only these can be printed
+    let saleTodayOnly = false;
+    let saleTodayKeys = null;           // rows with a piece put on sale today
     const saleReportExpanded = new Set(); // 'left' | 'sold': lists shown in full
     const SALE_REPORT_LIST_LIMIT = 40;
 
@@ -14235,6 +14530,74 @@
     function expandSaleReportList(which) {
         saleReportExpanded.add(which);
         renderSaleReport();
+    }
+
+    function saleRowKey(r) { return `${r.variant_id}:${r.location_id}`; }
+    function saleRowCopies(r) { return salePickCopies.get(saleRowKey(r)) ?? Math.max(1, r.left_qty + r.coming_qty); }
+
+    async function loadSaleToday() {
+        const { data, error } = await sb.rpc('rpc_get_sale_report', { p_date_from: todayDateStr(), p_date_to: null });
+        if (error) { toast(error.message, 'error'); return false; }
+        saleTodayKeys = new Set((data.rows || []).filter(r => r.marked_qty > 0).map(saleRowKey));
+        return true;
+    }
+    async function setSaleTodayOnly(on) {
+        if (on && !(await loadSaleToday())) return;
+        saleTodayOnly = on;
+        if (dailySalesMode === 'sale') renderSaleReport();
+    }
+
+    function togglePick(key, on) {
+        on ? salePicked.add(key) : salePicked.delete(key);
+        refreshSalePicks();
+    }
+    function togglePickAll(on) {
+        salePickShown.forEach(r => on ? salePicked.add(saleRowKey(r)) : salePicked.delete(saleRowKey(r)));
+        refreshSalePicks();
+    }
+    function stepPickCopies(key, delta) {
+        const r = salePickShown.find(x => saleRowKey(x) === key);
+        if (!r) return;
+        salePickCopies.set(key, Math.min(99, Math.max(1, saleRowCopies(r) + delta)));
+        salePicked.add(key);
+        refreshSalePicks();
+    }
+    // Updates ticks, copies and the print bar in place, so the list never jumps.
+    function refreshSalePicks() {
+        const picked = salePickShown.filter(r => salePicked.has(saleRowKey(r)));
+        document.querySelectorAll('#dailySalesWrap tr[data-key]').forEach(tr => {
+            const r = salePickShown.find(x => saleRowKey(x) === tr.dataset.key);
+            const on = salePicked.has(tr.dataset.key);
+            tr.classList.toggle('picked', on);
+            tr.querySelector('.srep-pick').checked = on;
+            if (r) tr.querySelector('.srep-copies b').innerText = saleRowCopies(r);
+        });
+        const all = document.getElementById('salePickAll');
+        if (all) { all.checked = picked.length > 0 && picked.length === salePickShown.length; all.indeterminate = picked.length > 0 && picked.length < salePickShown.length; }
+        const bar = document.getElementById('salePickBar');
+        if (!bar) return;
+        const n = picked.reduce((a, r) => a + saleRowCopies(r), 0);
+        const away = picked.filter(r => r.location_id !== DEVICE_LOCATION_ID).map(r => ({ locationId: r.location_id, n: saleRowCopies(r) }));
+        bar.classList.toggle('hidden', !picked.length);
+        bar.innerHTML = picked.length ? `<div><b>${t('srep.picked')} ${picked.length}</b>${away.length ? `<br>${saleCarryText(away)}` : ''}</div>
+            <button type="button" class="btn" onclick="printPickedSaleLabels()"><i class="fas fa-print"></i> ${t('srep.print_labels')} (${n})</button>` : '';
+    }
+    function printPickedSaleLabels() {
+        const own = r => r.location_id === DEVICE_LOCATION_ID ? 0 : 1;
+        const picked = salePickShown.filter(r => salePicked.has(saleRowKey(r))).sort((a, b) => own(a) - own(b) || a.location_id - b.location_id);
+        const items = [];
+        for (const r of picked) {
+            // Composition and the size range are printed too, and only the catalogue has them.
+            const p = products.find(x => x.id === r.product_id);
+            if (!p) { toast(`${t('srep.no_product')} ${r.product_name}`, 'error'); return; }
+            const ctx = { productId: p.id, productName: r.product_name, baseBarcode: r.base_barcode || '', sizeRange: p.size_range || null, composition: p.composition || null,
+                colorName: r.color_name, size: r.size, price: Number(r.price), sku: r.sku, originalPrice: Number(r.full_price), salePct: r.sale_pct };
+            for (let i = 0; i < saleRowCopies(r); i++) items.push({ ctx, locationId: r.location_id });
+        }
+        if (!items.length) return;
+        picked.forEach(r => { salePicked.delete(saleRowKey(r)); salePickCopies.delete(saleRowKey(r)); });
+        refreshSalePicks();
+        addSaleLabels(items);
     }
 
     async function loadSaleReport(silent = false) {
@@ -14255,6 +14618,8 @@
             return;
         }
         saleReportData = data;
+        if (saleTodayOnly) await loadSaleToday();
+        if (reqId !== saleReportSeq || dailySalesMode !== 'sale') return;
         renderSaleReport();
     }
 
@@ -14308,18 +14673,24 @@
         const itemHead = `<th>${t('ds.col_item')}</th><th>${t('ds.col_color')} · ${t('ds.col_size')}</th>${saleReportShop === null ? `<th>${t('srep.shop')}</th>` : ''}<th class="num">%</th><th class="num">${t('ds.col_price')}</th>`;
         const itemTable = (which, title, sub, list, head, cells, none) => {
             const shown = saleReportExpanded.has(which) ? list : list.slice(0, SALE_REPORT_LIST_LIMIT);
+            const pick = which === 'left';
+            if (pick) salePickShown = shown;
+            const tools = pick ? `<div class="srep-pills" style="margin-bottom:8px;">${pill(!saleTodayOnly, 'setSaleTodayOnly(false)', t('srep.list_all'))}${pill(saleTodayOnly, 'setSaleTodayOnly(true)', t('srep.list_today'))}</div>` : '';
+            const copies = r => `<td class="num"><span class="srep-copies"><button type="button" class="icon-btn-sm" onclick="stepPickCopies('${saleRowKey(r)}', -1)" aria-label="${t('srep.copies_less')}"><i class="fas fa-minus"></i></button><b>${saleRowCopies(r)}</b><button type="button" class="icon-btn-sm" onclick="stepPickCopies('${saleRowKey(r)}', 1)" aria-label="${t('srep.copies_more')}"><i class="fas fa-plus"></i></button></span></td>`;
+            const tick = r => `<td><input type="checkbox" class="srep-pick" onchange="togglePick('${saleRowKey(r)}', this.checked)" aria-label="${escapeHtml(`${r.product_name} ${r.color_name} ${r.size}`)}"></td>`;
             return `<div class="section-card">
                 <h3 style="margin-bottom:2px;">${title}</h3>
                 <div class="muted" style="font-size:0.78rem; margin-bottom:8px;">${sub}</div>
+                ${tools}
                 ${!list.length ? `<p class="muted" style="font-size:0.85rem;">${none}</p>` : `
                 <div class="sale-line-table-wrap"><table class="sale-line-table ds-sold-table srep-table">
-                    <thead><tr>${itemHead}${head}</tr></thead>
-                    <tbody>${shown.map(r => `<tr>${itemCells(r)}${cells(r)}</tr>`).join('')}</tbody>
+                    <thead><tr>${pick ? `<th><input type="checkbox" class="srep-pick" id="salePickAll" onchange="togglePickAll(this.checked)" aria-label="${t('srep.pick_all')}"></th>` : ''}${itemHead}${head}${pick ? `<th class="num">${t('srep.copies')}</th>` : ''}</tr></thead>
+                    <tbody>${shown.map(r => `<tr${pick ? ` data-key="${saleRowKey(r)}"` : ''}>${pick ? tick(r) : ''}${itemCells(r)}${cells(r)}${pick ? copies(r) : ''}</tr>`).join('')}</tbody>
                 </table></div>
-                ${shown.length < list.length ? `<button class="btn btn-ghost btn-sm" style="margin-top:10px;" onclick="expandSaleReportList('${which}')">${t('srep.show_all')} (${list.length})</button>` : ''}`}
+                ${shown.length < list.length ? `<button class="btn btn-ghost btn-sm" style="margin-top:10px;" onclick="expandSaleReportList('${which}')">${t('srep.show_all')} (${list.length})</button>` : ''}${pick ? '<div id="salePickBar" class="srep-pick-bar hidden"></div>' : ''}`}
             </div>`;
         };
-        const left = rows.filter(r => r.left_qty + r.coming_qty > 0).sort((a, b) => (b.days_on_sale || 0) - (a.days_on_sale || 0));
+        const left = rows.filter(r => r.left_qty + r.coming_qty > 0 && (!saleTodayOnly || (saleTodayKeys && saleTodayKeys.has(saleRowKey(r))))).sort((a, b) => (b.days_on_sale || 0) - (a.days_on_sale || 0));
         const sold = rows.filter(r => r.sold_qty > 0).sort((a, b) => String(b.last_sold_at).localeCompare(String(a.last_sold_at)));
 
         wrap.innerHTML = `${controls}
@@ -14329,7 +14700,8 @@
                 <div class="stat-box"><div class="label">${t('srep.on_rail')}</div><div class="value">${sum.left} ${pcs}</div><div class="value-note">${t('srep.worth')} ${money(sum.leftValue)}${sum.coming ? ` · ${t('srep.coming')} ${sum.coming}` : ''}</div></div>
             </div>
             <div class="srep-groups">${groupTable(t('srep.by_pct'), byPct)}${groupTable(t('srep.by_shop'), byShop)}</div>
-            ${itemTable('left', `${t('srep.left_title')} (${sum.left})`, t('srep.left_sub'), left,
+            <div class="sale-label-bar"></div>
+            ${itemTable('left', `${t('srep.left_title')} (${left.reduce((a, r) => a + r.left_qty + r.coming_qty, 0)})`, t('srep.left_sub'), left,
                 `<th class="num">${t('ds.col_qty')}</th><th class="num">${t('srep.days')}</th>`,
                 r => `<td class="num">${r.left_qty + r.coming_qty}${r.coming_qty ? `<br><span class="muted">${t('srep.coming')} ${r.coming_qty}</span>` : ''}</td><td class="num">${r.days_on_sale ?? '—'}</td>`,
                 t('srep.left_none'))}
@@ -14337,6 +14709,8 @@
                 `<th class="num">${t('ds.col_qty')}</th><th class="num">${t('ds.col_total')}</th><th class="num">${t('srep.last_sold')}</th>`,
                 r => `<td class="num">${r.sold_qty}</td><td class="num"><b>${money(r.revenue)}</b></td><td class="num">${localDateStr(r.last_sold_at)}</td>`,
                 t('srep.sold_none'))}`;
+        renderSaleLabelBar();
+        refreshSalePicks();
     }
 
     function prefetchDailySalesDay(locId, dateStr, delta) {
@@ -14824,7 +15198,7 @@
                     </div>
                 </div>
                 <div class="restock-actions">
-                    ${canMarkToSale() ? `<button class="btn btn-ghost" onclick="openMarkdownModal(${r.variant_id}, '${escapeHtml(rawLabel)}', ${Number(r.price) || 0}, ${r.location_id})"><i class="fas fa-tag"></i> ${t('dash.restock_markdown_cta')}</button>` : ''}
+                    ${canMarkToSale() ? `<button class="btn btn-ghost" onclick="openSalePanelFromDashboard(${r.variant_id}, ${r.location_id})"><i class="fas fa-tag"></i> ${t('dash.restock_markdown_cta')}</button>` : ''}
                     <button class="icon-btn-sm restock-decline-btn" onclick="declineRestockSuggestion(${r.variant_id}, ${r.location_id})" title="${t('dash.restock_decline')}"><i class="fas fa-xmark"></i></button>
                 </div>
             </div>`;
