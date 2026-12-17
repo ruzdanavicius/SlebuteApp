@@ -1367,7 +1367,7 @@
                     <div style="display:flex; align-items:center; gap:12px;">
                         <button class="btn btn-ghost" id="showAllStockBtn" onclick="toggleShowAllStock()" title="Also show styles with no stock at this store" data-i18n-title="pos.show_all_stock_title"><i class="fas fa-layer-group"></i> <span data-i18n="pos.show_all_stock">All</span></button>
                         <button class="btn btn-ghost" id="saleToggleBtn" onclick="toggleSaleOnly()" title="Show only marked-down items" data-i18n-title="pos.sale_toggle_title"><i class="fas fa-tag"></i> <span data-i18n="pos.sale_toggle">Sale</span></button>
-                        <button class="btn btn-ghost hidden" id="markToSaleBtn" onclick="openSaleModal()" title="Scan an item and mark down just that one" data-i18n-title="sale.open_title"><i class="fas fa-percent"></i> <span data-i18n="sale.open">Put on sale</span></button>
+                        <button class="btn btn-ghost hidden" id="markToSaleBtn" onclick="openSaleModal()" title="Scan an item and mark down just that one" data-i18n-title="sale.open_title"><i class="fas fa-percent"></i> <span data-i18n="sale.open">Add to sale</span></button>
                         <button class="btn btn-ghost" onclick="openReturnsModal()" title="Scan a receipt to void/refund a sale, or scan an item to restock a return" data-i18n-title="pos.returns_title"><i class="fas fa-rotate-left"></i> <span data-i18n="pos.returns">Returns</span></button>
                     </div>
                 </div>
@@ -2854,7 +2854,7 @@
             'storage.batch_submitted_prefix': 'Batch submitted —', 'storage.batch_partial_prefix': 'moved,',
             'storage.batch_partial_suffix': "failed — check the failed line(s) and rescan if needed.",
             'storage.leave_confirm': 'You have unsubmitted scans in the storage batch. Leave without submitting? They will be lost.',
-            'sale.open': 'Put on sale', 'sale.open_title': 'Scan an item and mark down just that one',
+            'sale.open': 'Add to sale', 'sale.open_title': 'Scan an item and mark down just that one',
             'sale.title': 'Put on sale', 'sale.sub': 'Only this one item is marked down. The others keep full price.',
             'sale.scan_ph': 'Scan the item label', 'sale.on_display': 'On display', 'sale.other_price': 'Other price',
             'sale.preview': 'This label will be printed', 'sale.confirm': 'Mark down and print label',
@@ -3365,7 +3365,7 @@
             'storage.batch_submitted_prefix': 'Paketas pateiktas —', 'storage.batch_partial_prefix': 'perkelta,',
             'storage.batch_partial_suffix': 'nepavyko — patikrinkite nepavykusias eilutes ir nuskaitykite iš naujo.',
             'storage.leave_confirm': 'Turite nepateiktų nuskaitymų sandėlio pakete. Išeiti nepateikus? Jie bus prarasti.',
-            'sale.open': 'Nukainoti', 'sale.open_title': 'Nuskenuokite prekę ir nukainokite tik ją',
+            'sale.open': 'Pridėti į išpardavimą', 'sale.open_title': 'Nuskenuokite prekę ir nukainokite tik ją',
             'sale.title': 'Į išpardavimą', 'sale.sub': 'Nukainojamas tik šis vienetas. Kiti lieka pilna kaina.',
             'sale.scan_ph': 'Nuskenuokite prekės etiketę', 'sale.on_display': 'Prekyboje', 'sale.other_price': 'Kita kaina',
             'sale.preview': 'Tokia etiketė bus atspausdinta', 'sale.confirm': 'Nukainoti ir spausdinti etiketę',
