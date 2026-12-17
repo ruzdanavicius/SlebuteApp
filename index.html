@@ -5001,10 +5001,28 @@
     // click-to-reveal sibling hint on an already-added cart line — see
     // productStorageSiblings() in the CART section below.
 
+    // Every search box compares through this: lower case, Lithuanian letters as
+    // plain Latin, so "svarkas" and "švarkas" find the same things.
+    function foldLt(s) {
+        return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    }
+
+    // A token typed as the start of a style code: category number + dash ("06-",
+    // "06-23"). It must match the START of the style code and nothing else.
+    const isStyleCodeToken = token => /^[01]\d-/.test(token);
+    // SKUs are generated ("SKU-4706-38-e5cd"), so any digits in them are accidental:
+    // searching "06-" used to pull in trousers 04-1077 through that SKU. Digits-only
+    // text therefore never looks inside a SKU, only the whole number after "SKU-"
+    // counts. Text with a letter ("sku-47", "e5cd") still matches anywhere.
+    function skuMatchesToken(sku, token) {
+        const s = (sku || '').toLowerCase();
+        return /[a-z]/.test(token) ? s.includes(token) : s === 'sku-' + token;
+    }
+
     function productHasSupplierMatch(p, token) {
         if (!p.supplierId) return false;
         const sup = supplierPicker.find(s => s.id === p.supplierId);
-        return !!sup && sup.name.toLowerCase().includes(token);
+        return !!sup && foldLt(sup.name).includes(token);
     }
 
     function productHasClearanceVariant(p) {
@@ -5029,18 +5047,19 @@
     // there's nothing yet to search. If that field gets added later, it
     // belongs in this OR-chain too.
     function productMatchesToken(p, token) {
-        if (SALE_SEARCH_KEYWORDS.includes(token) && productHasClearanceVariant(p)) return true;
+        if (isStyleCodeToken(token)) return (p.base_barcode || '').toLowerCase().startsWith(token) || p.variants.some(v => skuMatchesToken(v.sku, token));
+        if (SALE_SEARCH_KEYWORDS.some(k => foldLt(k) === token) && productHasClearanceVariant(p)) return true;
         return (
-            p.name.toLowerCase().includes(token) ||
-            (p.base_barcode || '').toLowerCase().includes(token) ||
-            (p.description || '').toLowerCase().includes(token) ||
-            (p.composition || '').toLowerCase().includes(token) ||
-            (p.category || '').toLowerCase().includes(token) ||
+            foldLt(p.name).includes(token) ||
+            foldLt(p.base_barcode).includes(token) ||
+            foldLt(p.description).includes(token) ||
+            foldLt(p.composition).includes(token) ||
+            foldLt(p.category).includes(token) ||
             productHasSupplierMatch(p, token) ||
             p.variants.some(v =>
-                (v.sku || '').toLowerCase().includes(token) ||
-                (v.colorName || '').toLowerCase().includes(token) ||
-                (v.isClearance && (v.clearanceReason || '').toLowerCase().includes(token))
+                skuMatchesToken(v.sku, token) ||
+                foldLt(v.colorName).includes(token) ||
+                (v.isClearance && foldLt(v.clearanceReason).includes(token))
             )
         );
     }
@@ -5053,7 +5072,7 @@
     // makes a query like "sale supplier" work as two separate filters
     // instead of one literal phrase nothing will ever contain.
     function searchProducts(rawQuery) {
-        const q = (rawQuery || '').trim().toLowerCase();
+        const q = foldLt(rawQuery).trim();
         if (!q) return products;
         const tokens = q.split(/\s+/).filter(Boolean);
         return products.filter(p => tokens.every(tok => productMatchesToken(p, tok)));
@@ -7664,18 +7683,19 @@
     // much shorter. Covers name, barcode, SKU, color, category, and
     // supplier name — every field the main search covers except size.
     function storageRowMatchesToken(r, token) {
+        if (isStyleCodeToken(token)) return r.baseBarcode.toLowerCase().startsWith(token) || skuMatchesToken(r.sku, token);
         return (
-            r.sku.toLowerCase().includes(token) ||
-            r.product.toLowerCase().includes(token) ||
-            r.baseBarcode.toLowerCase().includes(token) ||
-            r.color.toLowerCase().includes(token) ||
-            r.category.toLowerCase().includes(token) ||
-            r.supplier.toLowerCase().includes(token)
+            skuMatchesToken(r.sku, token) ||
+            foldLt(r.product).includes(token) ||
+            foldLt(r.baseBarcode).includes(token) ||
+            foldLt(r.color).includes(token) ||
+            foldLt(r.category).includes(token) ||
+            foldLt(r.supplier).includes(token)
         );
     }
 
     function storageTabFilteredRows() {
-        const q = (document.getElementById('storageTabSearch').value || '').trim().toLowerCase();
+        const q = foldLt(document.getElementById('storageTabSearch').value).trim();
         const colorSel = document.getElementById('storageTabColor').value;
         const supSel = document.getElementById('storageTabSupplier').value;
         const catSel = document.getElementById('storageTabCategory').value;
@@ -8641,7 +8661,7 @@
         const box = document.getElementById('supplierSuggestBox');
         const raw = input.value.trim();
         const val = raw.toLowerCase();
-        const matches = (val ? supplierPicker.filter(sp => sp.name.toLowerCase().includes(val)) : supplierPicker).slice(0, 8);
+        const matches = (val ? supplierPicker.filter(sp => foldLt(sp.name).includes(foldLt(val))) : supplierPicker).slice(0, 8);
         filteredSupplierSuggestions = matches.map(sp => ({ type: 'existing', id: sp.id, name: sp.name }));
 
         const exactMatch = val && supplierPicker.some(sp => sp.name.toLowerCase() === val);
@@ -8715,20 +8735,20 @@
         if (SUPPLIER_ACTIVE_KEYWORDS.includes(token)) return s.is_active;
         if (SUPPLIER_INACTIVE_KEYWORDS.includes(token)) return !s.is_active;
         return (
-            (s.name || '').toLowerCase().includes(token) ||
-            (s.contact_person || '').toLowerCase().includes(token) ||
-            (s.phone || '').toLowerCase().includes(token) ||
-            (s.email || '').toLowerCase().includes(token) ||
-            (s.address || '').toLowerCase().includes(token) ||
-            (s.website || '').toLowerCase().includes(token) ||
-            (s.social_media || '').toLowerCase().includes(token) ||
-            (s.vat_number || '').toLowerCase().includes(token) ||
-            (s.notes || '').toLowerCase().includes(token)
+            foldLt(s.name).includes(token) ||
+            foldLt(s.contact_person).includes(token) ||
+            foldLt(s.phone).includes(token) ||
+            foldLt(s.email).includes(token) ||
+            foldLt(s.address).includes(token) ||
+            foldLt(s.website).includes(token) ||
+            foldLt(s.social_media).includes(token) ||
+            foldLt(s.vat_number).includes(token) ||
+            foldLt(s.notes).includes(token)
         );
     }
 
     function searchSuppliers(rawQuery) {
-        const q = (rawQuery || '').trim().toLowerCase();
+        const q = foldLt(rawQuery).trim();
         if (!q) return suppliers;
         const tokens = q.split(/\s+/).filter(Boolean);
         return suppliers.filter(s => tokens.every(tok => supplierMatchesToken(s, tok)));
@@ -8922,10 +8942,6 @@
        ============================================================ */
     let filteredCompositionSuggestions = []; // [{ text, count }]
 
-    function foldLt(s) {
-        return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-    }
-
     function onCompositionInput() {
         const input = document.getElementById('new_composition');
         const box = document.getElementById('compositionSuggestBox');
@@ -8969,9 +8985,9 @@
     function onCategoryInput() {
         const input = document.getElementById('new_category');
         const box = document.getElementById('categorySuggestBox');
-        const val = input.value.trim().toLowerCase();
+        const val = foldLt(input.value).trim();
         const all = [...new Set(products.map(p => p.category).filter(Boolean))].sort(compareCategories);
-        filteredCategorySuggestions = (val ? all.filter(c => c.toLowerCase().includes(val)) : all).slice(0, 8);
+        filteredCategorySuggestions = (val ? all.filter(c => foldLt(c).includes(val)) : all).slice(0, 8);
         if (filteredCategorySuggestions.length === 0) { box.classList.remove('open'); return; }
         box.innerHTML = filteredCategorySuggestions.map((c, i) =>
             `<div class="category-suggest-item" onmousedown="selectCategorySuggestion(${i})">${escapeHtml(c)}</div>`
@@ -16822,7 +16838,7 @@ ${qrBlock}${field(skuT.g, qrColX, skuT.y)}${field(colourT.g, qrColX, colourT.y)}
         const chosen = catSel.value;
         catSel.innerHTML = `<option value="">${t('cat.all_categories')}</option>` + cats.map(c => `<option${c === chosen ? ' selected' : ''}>${escapeHtml(c)}</option>`).join('');
         const cat = cats.includes(chosen) ? chosen : '';
-        catView = rows.filter(r => (!cat || r.cat === cat) && terms.every(tm => r.hay.includes(tm)));
+        catView = rows.filter(r => (!cat || r.cat === cat) && terms.every(tm => isStyleCodeToken(tm) ? (r.p.base_barcode || '').toLowerCase().startsWith(tm) : r.hay.includes(tm)));
         catView.sort((a, b) => catSortKey === 'total'
             ? (a.total - b.total) * catSortDir || catCodeKey(a.p.base_barcode).localeCompare(catCodeKey(b.p.base_barcode))
             : catCodeKey(a.p.base_barcode).localeCompare(catCodeKey(b.p.base_barcode)) * catSortDir);
