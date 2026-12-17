@@ -331,6 +331,8 @@
         .refund-strip { display:flex; align-items:center; justify-content:space-between; gap:12px; background:var(--input-bg); border-radius:14px; padding:12px 14px; margin-bottom:12px; flex-wrap:wrap; }
         .refund-strip .strip-main { font-size:0.9rem; font-weight:700; }
         .refund-strip .strip-sub { font-size:0.76rem; color:var(--text-secondary); margin-top:2px; }
+        .return-sale-choice { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; min-height:64px; flex-shrink:0; padding:10px 14px; background:var(--input-bg); color:var(--text-primary); border:2px solid transparent; border-radius:12px; font:inherit; text-align:left; cursor:pointer; }
+        .return-sale-choice:hover, .return-sale-choice:focus-visible { border-color:var(--accent-color); }
         .pay-chip { display:inline-flex; align-items:center; gap:8px; border-radius:999px; padding:8px 14px; font-size:0.85rem; font-weight:700; }
         .pay-chip.cash, .refund-hero.cash, .refund-split-row.cash { background:var(--success-tint); color:#2F5A41; }
         .pay-chip.card, .refund-hero.card, .refund-split-row.card { background:#EAF0F8; color:#2E4D7A; }
@@ -2718,6 +2720,8 @@
             'returns.different_order': 'Look up a different order',
             'returns.auto_opened_prefix': 'This item was sold on receipt', 'returns.auto_opened_selected': 'It is selected — check and continue. Not this sale? Tap "Look up a different order".',
             'returns.auto_opened_pick': 'Tick the returned item. Not this sale? Tap "Look up a different order".',
+            'returns.pick_sale': 'This item is on several receipts. Tap the customer\'s receipt.',
+            'returns.pick_sale_none': 'None of these — return to stock only, no refund',
             'returns.style_no_sale': 'this code covers several colours/sizes and no recent sale was found here. Scan the size label or enter the receipt number.', 'returns.remaining_of': 'of',
             'returns.fully_refunded_tag': 'fully refunded', 'returns.confirm_refund': 'Confirm Refund',
             'returns.select_at_least_one': 'Select at least one item to refund.', 'returns.processing_refund': 'Processing...',
@@ -3229,6 +3233,8 @@
             'returns.different_order': 'Ieškoti kito užsakymo',
             'returns.auto_opened_prefix': 'Ši prekė parduota kvitu', 'returns.auto_opened_selected': 'Ji pažymėta — patikrinkite ir tęskite. Ne tas pardavimas? Spauskite „Ieškoti kito užsakymo“.',
             'returns.auto_opened_pick': 'Pažymėkite grąžinamą prekę. Ne tas pardavimas? Spauskite „Ieškoti kito užsakymo“.',
+            'returns.pick_sale': 'Ši prekė yra keliuose kvituose. Paspauskite pirkėjo kvitą.',
+            'returns.pick_sale_none': 'Nė vienas iš šių — grąžinti tik į sandėlį, be pinigų',
             'returns.style_no_sale': 'šis kodas apima kelias spalvas/dydžius, o šioje parduotuvėje neseniai parduotos prekės nerasta. Nuskenuokite dydžio etiketę arba įveskite kvito numerį.', 'returns.remaining_of': 'iš',
             'returns.fully_refunded_tag': 'visiškai grąžinta', 'returns.confirm_refund': 'Patvirtinti grąžinimą',
             'returns.select_at_least_one': 'Pažymėkite bent vieną grąžinamą prekę.', 'returns.processing_refund': 'Apdorojama...',
@@ -12013,13 +12019,17 @@
     // already uses. recentSalesFetchPromise dedupes concurrent scans so two
     // quick scans in a row don't trigger two fetches.
     let recentSalesQtyMap = null;
-    // Map<variantId, [{ order_number, created_at }]>, newest first — same fetch
+    // Map<variantId, [{ order_number, created_at, payment_method, … }]>, newest first — same fetch
     // as recentSalesQtyMap. Lets a blind-scanned return jump straight to the
     // sale it came from, so the money side is reversed too (not just stock).
     let recentSalesOrdersMap = null;
     let recentSalesFetchPromise = null;
     let returnsAutoSaleOff = false;   // cashier backed out of an auto-opened sale: stock-only for the rest of this session
     let returnsAutoOpenedOrder = null; // order_number the scan opened by itself
+    // Set while the scanned item is on 2+ recent receipts and the cashier has
+    // to pick one: { sales, variantIds, hit }. Kept after picking, so "Look up
+    // a different order" comes back to the list.
+    let returnsSaleChoices = null;
     let refundOrder = null; // { order_id, order_number, status, ..., items:[{..., selectedQty}] } — order-linked path
     let selectedReturnReason = null; // 'WRONG_SIZE' | 'CHANGED_MIND' | 'DEFECTIVE' | 'OTHER' | null — shared by both paths
 
@@ -12051,6 +12061,7 @@
         recentSalesFetchPromise = null;
         returnsAutoSaleOff = false;
         returnsAutoOpenedOrder = null;
+        returnsSaleChoices = null;
         returnsModalOpen = true;
         document.getElementById('returnsStoreLabel').innerText = STORES.find(s => s.id === DEVICE_LOCATION_ID)?.name || t('returns.this_store');
         document.getElementById('returnsOrderInput').value = '';
@@ -12096,6 +12107,7 @@
             try { track('return_abandoned', { step: refundStep, order: !!refundOrder }); } catch (e) {}
         }
         returnsModalOpen = false;
+        returnsSaleChoices = null;
         returnsQueue = [];
         refundOrder = null;
         refundClientId = null;
@@ -12131,12 +12143,13 @@
         // Backing out of a sale the scan opened by itself = "not this sale".
         // Later scans in this session go to the stock-only list (with the
         // "Sold on receipt" links), so the same sale doesn't pop up again.
-        if (refundOrder && returnsAutoOpenedOrder === refundOrder.order_number) returnsAutoSaleOff = true;
+        // If the cashier picked it from the list, go back to the list instead.
+        if (!returnsSaleChoices && refundOrder && returnsAutoOpenedOrder === refundOrder.order_number) returnsAutoSaleOff = true;
         returnsAutoOpenedOrder = null;
         refundOrder = null;
         document.getElementById('returnsOrderInput').value = '';
         showBlindReturnsUI();
-        document.getElementById('returnsStatus').innerText = t('returns.scan_hint');
+        document.getElementById('returnsStatus').innerText = t(returnsSaleChoices ? 'returns.pick_sale' : 'returns.scan_hint');
         document.getElementById('returnsStatus').style.color = '';
         resetReturnReasonChips();
         renderReturnsModal();
@@ -12482,6 +12495,8 @@
         }
 
         const status = document.getElementById('returnsStatus');
+        // A new scan replaces a receipt list that's still waiting for a tap.
+        if (returnsSaleChoices) { returnsSaleChoices = null; renderReturnsModal(); }
         let hit = findVariantBySku(code);
 
         // The garment's own tag is the source of truth — if it doesn't
@@ -12500,7 +12515,7 @@
         }
 
         // A scanned garment that this store sold recently goes straight to
-        // that sale's refund (newest sale first), so the return is recorded
+        // that sale's refund (2+ receipts: the cashier picks which one), so the return is recorded
         // against the sale: crossed out in Daily Sales, money reversed, the
         // refund payout screen shown. Before, it landed in the stock-only
         // list and "Confirm returns" restocked it without touching the sale,
@@ -12514,7 +12529,7 @@
         if (!hit && styleMatch && styleMatch.variants.length === 1) hit = { product: styleMatch, variant: styleMatch.variants[0] };
         if ((hit || styleMatch) && !returnsAutoSaleOff && returnsQueue.length === 0 && isOnline) {
             const variantIds = hit ? [hit.variant.id] : styleMatch.variants.map(v => v.id);
-            if (await openMatchingSaleForReturn(variantIds)) return;
+            if (await openMatchingSaleForReturn(variantIds, hit)) return;
         }
         if (!hit && styleMatch) {
             status.innerText = `${code}: ${t('returns.style_no_sale')}`;
@@ -12523,18 +12538,7 @@
         }
 
         if (hit) {
-            const existing = returnsQueue.find(r => r.variantId === hit.variant.id);
-            if (existing) { existing.qty++; }
-            else {
-                returnsQueue.push({
-                    variantId: hit.variant.id, sku: hit.variant.sku, name: hit.product.name,
-                    colorName: hit.variant.colorName, size: hit.variant.size, qty: 1
-                });
-            }
-            status.innerText = `${t('toast.added_item_prefix')} ${hit.variant.sku}.`;
-            status.style.color = 'var(--success-color)';
-            renderReturnsModal();
-            refreshRecentSalesWarning(hit.variant.id); // fire-and-forget; re-renders the row once resolved
+            queueStockOnlyReturn(hit);
             return;
         }
 
@@ -12546,21 +12550,55 @@
         lookupOrderForRefund(code, 'returns.not_recognized_prefix');
     }
 
-    // Opens the newest recent sale at this store that still has one of these
-    // variants unreturned, with that item pre-selected. Returns true if a
-    // sale was opened; false leaves the caller on the stock-only path.
-    async function openMatchingSaleForReturn(variantIds) {
+    function queueStockOnlyReturn(hit) {
+        const status = document.getElementById('returnsStatus');
+        const existing = returnsQueue.find(r => r.variantId === hit.variant.id);
+        if (existing) { existing.qty++; }
+        else {
+            returnsQueue.push({
+                variantId: hit.variant.id, sku: hit.variant.sku, name: hit.product.name,
+                colorName: hit.variant.colorName, size: hit.variant.size, qty: 1
+            });
+        }
+        status.innerText = `${t('toast.added_item_prefix')} ${hit.variant.sku}.`;
+        status.style.color = 'var(--success-color)';
+        renderReturnsModal();
+        refreshRecentSalesWarning(hit.variant.id); // fire-and-forget; re-renders the row once resolved
+    }
+
+    // Finds the recent sales at this store that still have one of these
+    // variants unreturned. One receipt: opens it with the item pre-selected.
+    // Several: lists them so the cashier taps the customer's one — opening the
+    // newest by itself could refund another customer's sale, the wrong way
+    // (cash instead of card). Returns true if it took over the screen; false
+    // leaves the caller on the stock-only path.
+    async function openMatchingSaleForReturn(variantIds, hit) {
         const status = document.getElementById('returnsStatus');
         status.innerText = t('common.loading');
         status.style.color = '';
         await ensureRecentSalesQtyMap();
-        const sales = [];
+        if (!returnsModalOpen || refundOrder) return true; // closed, or a receipt was opened meanwhile
+        // One entry per receipt: a style code can match several colours on it.
+        const byOrder = new Map();
         for (const vid of variantIds) {
-            for (const o of ((recentSalesOrdersMap && recentSalesOrdersMap.get(vid)) || [])) sales.push({ ...o, variantId: vid });
+            for (const o of ((recentSalesOrdersMap && recentSalesOrdersMap.get(vid)) || [])) {
+                if (!byOrder.has(o.order_number)) byOrder.set(o.order_number, { order_number: o.order_number, created_at: o.created_at, payment_method: o.payment_method, lines: [] });
+                byOrder.get(o.order_number).lines.push(o);
+            }
         }
+        const sales = [...byOrder.values()].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
         if (!sales.length) { status.innerText = ''; return false; }
-        sales.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-        const sale = sales[0];
+        if (sales.length > 1) {
+            returnsSaleChoices = { sales, variantIds, hit };
+            status.innerText = t('returns.pick_sale');
+            renderReturnsModal();
+            return true;
+        }
+        return openSaleForReturn(sales[0], variantIds);
+    }
+
+    async function openSaleForReturn(sale, variantIds) {
+        const status = document.getElementById('returnsStatus');
         await lookupOrderForRefund(sale.order_number);
         if (!refundOrder) return false; // lookup failed: its message is on the status line
         returnsAutoOpenedOrder = refundOrder.order_number;
@@ -12573,6 +12611,36 @@
         status.innerText = `${t('returns.auto_opened_prefix')} ${refundOrder.order_number} (${when}). ${t(lines.length === 1 ? 'returns.auto_opened_selected' : 'returns.auto_opened_pick')}`;
         status.style.color = 'var(--success-color)';
         return true;
+    }
+
+    function returnSaleChoicesHTML() {
+        const { sales, hit } = returnsSaleChoices;
+        return sales.map((s, i) => {
+            const pm = s.payment_method;
+            const chipClass = pm === 'CASH' ? 'cash' : (pm === 'SPLIT' ? '' : 'card');
+            const chipIcon = pm === 'CASH' ? REFUND_ICON_CASH : (pm === 'SPLIT' ? REFUND_ICON_CASH + REFUND_ICON_CARD : REFUND_ICON_CARD);
+            const when = new Date(s.created_at).toLocaleString(currentLocale(), { dateStyle: 'medium', timeStyle: 'short' });
+            const items = s.lines.map(l => `${escapeHtml(l.color_name)} / ${escapeHtml(l.size)}${l.quantity > 1 ? ` × ${l.quantity}` : ''} · ${money(l.total_price)}`).join('<br>');
+            return `<button type="button" class="return-sale-choice" onclick="pickReturnSale(${i})">
+                <span><b>${when}</b><br><span class="muted" style="font-size:0.8rem;">${escapeHtml(s.order_number)}<br>${items}</span></span>
+                <span class="pay-chip ${chipClass}" style="flex-shrink:0;${chipClass ? '' : ' background:var(--card-bg-raised); color:var(--text-primary);'}">${chipIcon} ${escapeHtml(refundMethodLabel(pm))}</span>
+            </button>`;
+        }).join('') + (hit ? `<button type="button" class="btn btn-ghost" style="font-size:0.82rem; min-height:44px; flex-shrink:0;" onclick="returnSaleNoneOfThese()">${t('returns.pick_sale_none')}</button>` : '');
+    }
+
+    async function pickReturnSale(i) {
+        const c = returnsSaleChoices;
+        if (!c || !c.sales[i] || refundOrder) return;
+        await openSaleForReturn(c.sales[i], c.variantIds);
+    }
+
+    // Gift, or bought longer ago than the list reaches: stock only.
+    function returnSaleNoneOfThese() {
+        const hit = returnsSaleChoices && returnsSaleChoices.hit;
+        if (!hit || refundOrder) return;
+        returnsSaleChoices = null;
+        returnsAutoSaleOff = true;
+        queueStockOnlyReturn(hit);
     }
 
     // Soft, non-blocking sanity check for the blind-restock path only (an
@@ -12601,7 +12669,7 @@
                 map.set(l.variant_id, (map.get(l.variant_id) || 0) + l.quantity);
                 if (l.order_number) {
                     const list = orders.get(l.variant_id) || [];
-                    if (!list.some(o => o.order_number === l.order_number)) list.push({ order_number: l.order_number, created_at: l.created_at });
+                    if (!list.some(o => o.order_number === l.order_number)) list.push({ order_number: l.order_number, created_at: l.created_at, payment_method: l.payment_method, color_name: l.color_name, size: l.size, quantity: l.quantity, total_price: l.total_price });
                     orders.set(l.variant_id, list);
                 }
             }
@@ -12623,6 +12691,13 @@
     }
 
     function renderReturnsModal() {
+        // While a receipt is being picked there's nothing to confirm yet, and
+        // the stock-only button must not be within reach.
+        document.getElementById('returnsFooter').classList.toggle('hidden', !!returnsSaleChoices);
+        if (returnsSaleChoices) {
+            document.getElementById('returnsRows').innerHTML = returnSaleChoicesHTML();
+            return;
+        }
         document.getElementById('returnsRows').innerHTML = returnsQueue.map((r, i) => {
             const recentQty = recentSalesQtyCache.get(r.variantId);
             // null = still loading or offline/failed lookup — say nothing
