@@ -267,6 +267,28 @@
         .btn-ghost { background: transparent; border: 1px solid rgba(36,22,30,0.16); color: var(--text-primary); }
         .btn-ghost.active { background: var(--accent-color); border-color: var(--accent-color); color: white; }
         .sale-badge { display:inline-block; font-size:0.6rem; font-weight:700; letter-spacing:0.03em; background: var(--danger-color); color:#fff; border-radius:4px; padding:1px 5px; margin-bottom:3px; }
+        .sale-no-return { font-size:0.72rem; font-weight:700; color: var(--danger-color); margin-top:3px; }
+        /* Put on sale (Į išpardavimą) */
+        .sale-item { display:flex; gap:14px; align-items:center; background: var(--input-bg); border-radius:14px; padding:12px 14px; margin:14px 0; }
+        .sale-item img { width:52px; height:66px; object-fit:cover; border-radius:9px; }
+        .sale-item .sale-now { margin-left:auto; font-size:1.3rem; font-weight:800; text-align:right; white-space:nowrap; }
+        .sale-item .sale-now s { display:block; font-size:0.82rem; font-weight:400; color: var(--text-secondary); }
+        .sale-pcts { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+        .sale-pct { min-height:64px; border:2px solid #d9cfd4; border-radius:14px; background:#fff; color: var(--text-secondary); font:500 0.9rem 'Inter', sans-serif; cursor:pointer; }
+        .sale-pct b { display:block; font-size:1.4rem; color: var(--text-primary); }
+        .sale-pct.active { border-color: var(--accent-color); background: var(--accent-tint); color: var(--accent-color); font-weight:700; }
+        .sale-pct.active b { color: var(--accent-color); }
+        .sale-pct:disabled { opacity:0.35; cursor:not-allowed; }
+        .sale-other { display:flex; align-items:center; gap:10px; margin:12px 0; }
+        .sale-other label { font-size:0.85rem; font-weight:600; color: var(--accent-color); }
+        .sale-other input { width:120px; }
+        .sale-preview { background: var(--input-bg); border-radius:14px; padding:12px; margin-bottom:14px; }
+        .sale-preview canvas { display:block; width:100%; border-radius:6px; margin-top:6px; }
+        .sale-msg { border-radius:12px; padding:12px 14px; margin-top:12px; font-size:0.9rem; background: var(--success-tint); }
+        .sale-msg.err { background: var(--danger-tint); color: var(--danger-color); font-weight:600; }
+        .sale-msg .btn { margin-top:8px; }
+        .sale-log { font-size:0.85rem; margin-top:12px; }
+        .sale-log div { display:flex; justify-content:space-between; gap:10px; padding:7px 2px; border-bottom: var(--glass-border); }
         .nosize-badge { display:inline-block; font-size:0.6rem; font-weight:700; letter-spacing:0.03em; background: var(--warning-bg); color: var(--warning-text); border-radius:4px; padding:1px 5px; margin-bottom:3px; }
         .storage-badge { display:inline-block; font-size:0.6rem; font-weight:700; letter-spacing:0.03em; background: #b5760f; color:#fff; border-radius:4px; padding:1px 5px; margin-bottom:3px; }
         .storage-hint-icon { color: #b5760f; font-size: 0.86rem; cursor: pointer; flex-shrink: 0; vertical-align: middle; }
@@ -1319,6 +1341,7 @@
                     <div style="display:flex; align-items:center; gap:12px;">
                         <button class="btn btn-ghost" id="showAllStockBtn" onclick="toggleShowAllStock()" title="Also show styles with no stock at this store" data-i18n-title="pos.show_all_stock_title"><i class="fas fa-layer-group"></i> <span data-i18n="pos.show_all_stock">All</span></button>
                         <button class="btn btn-ghost" id="saleToggleBtn" onclick="toggleSaleOnly()" title="Show only marked-down items" data-i18n-title="pos.sale_toggle_title"><i class="fas fa-tag"></i> <span data-i18n="pos.sale_toggle">Sale</span></button>
+                        <button class="btn btn-ghost hidden" id="markToSaleBtn" onclick="openSaleModal()" title="Scan an item and mark down just that one" data-i18n-title="sale.open_title"><i class="fas fa-percent"></i> <span data-i18n="sale.open">Put on sale</span></button>
                         <button class="btn btn-ghost" onclick="openReturnsModal()" title="Scan a receipt to void/refund a sale, or scan an item to restock a return" data-i18n-title="pos.returns_title"><i class="fas fa-rotate-left"></i> <span data-i18n="pos.returns">Returns</span></button>
                     </div>
                 </div>
@@ -1778,6 +1801,7 @@
                         </div>
                     </div>
                     <div class="special-disc-hint" id="specialDiscHint" style="display:none;"></div>
+                    <div class="special-disc-hint" id="saleNoDiscHint" style="display:none;" data-i18n="cart.sale_no_disc">Sale items get no extra discount</div>
                 </div>
                 <div class="row-label"><span data-i18n="cart.pay_row">Payment</span></div>
 
@@ -2134,6 +2158,23 @@
                     <input type="text" class="form-input" id="adjustNotes">
                 </div>
                 <button class="btn btn-primary btn-block" onclick="confirmStockAdjustment()"><i class="fas fa-check"></i> <span data-i18n="adjust.apply">Apply Adjustment</span></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PUT ON SALE — scan one garment, pick -30/-50/-70/-90% (or type a
+         price), the unit moves to its own sale SKU and the new label prints.
+         Admin only (canMarkToSale + rpc_mark_to_sale). -->
+    <div class="modal-overlay" id="saleModal">
+        <div class="modal-box">
+            <div class="close-modal" onclick="closeModal('saleModal')"><i class="fas fa-times"></i></div>
+            <div class="vm-content">
+                <h2 data-i18n="sale.title">Put on sale</h2>
+                <p class="muted" style="font-size:0.85rem; margin-bottom:12px;"><b id="saleStoreLabel"></b> · <span data-i18n="sale.sub">Only this one item is marked down. The others keep full price.</span></p>
+                <input type="text" id="saleScanInput" class="form-input kb-toggle-input" inputmode="none" autocomplete="off" placeholder="Scan the item label" data-i18n-placeholder="sale.scan_ph" onkeydown="if(event.key==='Enter'){event.preventDefault(); const c=this.value; this.value=''; handleSaleScan(c);}">
+                <div id="saleMsg"></div>
+                <div id="saleBody"></div>
+                <div id="saleLog" class="sale-log"></div>
             </div>
         </div>
     </div>
@@ -2717,8 +2758,9 @@
             'pos.sale_toggle': 'Sale', 'pos.sale_toggle_title': 'Show only marked-down items', 'pos.sale_badge': 'SALE',
             'pos.show_all_stock': 'All', 'pos.show_all_stock_title': 'Also show styles with no stock at this store', 'pos.hidden_out_of_stock': 'more with no stock here.',
             'toast.dismiss': 'Close',
-            'clearance.final_sale_tag': 'FINAL SALE', 'clearance.final_sale_title': 'Clearance item — final sale, no returns or exchanges',
-            'returns.final_sale_blocked': 'Clearance items are final sale and cannot be returned or exchanged.',
+            'clearance.final_sale_tag': 'SALE', 'clearance.final_sale_title': 'Sale item — no returns', 'clearance.no_return': 'No returns',
+            'cart.sale_no_disc': 'Sale items get no extra discount',
+            'returns.final_sale_blocked': 'Sale items cannot be returned.',
             'storage.badge': 'IN STORAGE', 'storage.in_storage_title': 'In storage at this store',
             'storage.in_storage_suffix': 'in storage', 'storage.on_display_suffix': 'on display',
             'storage.moved_to_storage_prefix': 'Moved to storage:', 'storage.moved_to_display_prefix': 'Moved to display:',
@@ -2778,6 +2820,16 @@
             'storage.batch_submitted_prefix': 'Batch submitted —', 'storage.batch_partial_prefix': 'moved,',
             'storage.batch_partial_suffix': "failed — check the failed line(s) and rescan if needed.",
             'storage.leave_confirm': 'You have unsubmitted scans in the storage batch. Leave without submitting? They will be lost.',
+            'sale.open': 'Put on sale', 'sale.open_title': 'Scan an item and mark down just that one',
+            'sale.title': 'Put on sale', 'sale.sub': 'Only this one item is marked down. The others keep full price.',
+            'sale.scan_ph': 'Scan the item label', 'sale.on_display': 'On display', 'sale.other_price': 'Other price',
+            'sale.preview': 'This label will be printed', 'sale.confirm': 'Mark down and print label',
+            'sale.undo': 'Undo markdown (back to full price)', 'sale.not_found': 'No item found:',
+            'sale.none_display': 'None on display at this shop. Move it from storage first.', 'sale.no_price': 'This item has no price yet.',
+            'sale.done': 'Marked down', 'sale.printed': 'Label sent to the printer. Scan the next item.',
+            'sale.print_failed': 'The price is changed, but the label did not print. Fix the printer, then press "Print label".', 'sale.reprint': 'Print label',
+            'sale.undone': 'Back to full price', 'sale.undone_old_label': 'Stick the new full-price label over the sale label.',
+            'sale.net_error': 'Connection problem. Scan the item again to check whether it was marked down.', 'sale.today': 'Just marked down',
             'markdown.title': 'Mark Down', 'markdown.mark_down_title': 'Mark down some units',
             'markdown.qty_label': 'How many units?', 'markdown.price_label': 'New price (€)',
             'markdown.reason_label': 'Reason', 'markdown.reason_damaged': 'Damaged',
@@ -2927,7 +2979,7 @@
             'sup.load_failed': 'Failed to load suppliers:', 'sup.name_required': 'Supplier name is required.', 'sup.saved': 'Supplier saved.',
             'receipt.cashier': 'Cashier:', 'receipt.vat_incl': 'VAT (incl.)', 'receipt.total_label': 'TOTAL', 'receipt.change': 'Change',
             'receipt.receipt_label': 'Receipt:', 'receipt.thank_you': 'Thank you for shopping with us!',
-            'receipt.final_sale_note': 'Final sale — no returns or exchanges',
+            'receipt.final_sale_note': 'Sale item — no returns',
             'receipt.tagline': 'Women\'s clothing', 'receipt.copy': 'Receipt copy', 'receipt.scan_hint': 'Scan for returns or exchanges', 'receipt.net_label': 'Excl. VAT', 'receipt.items_count': 'Items', 'receipt.pcs': 'pcs', 'receipt.cash_given': 'Cash given', 'receipt.basket_disc': 'Basket discount', 'receipt.company_code': 'Co. code', 'receipt.vat_code': 'VAT',
             'toast.load_catalog_failed': 'Failed to load catalog:', 'toast.no_stock_item': 'No more stock available for this item.',
             'toast.added_item_prefix': 'Added', 'toast.no_stock': 'No more stock available.', 'toast.unexpected_error': 'Unexpected error:',
@@ -3208,8 +3260,9 @@
             'pos.sale_toggle': 'Išpardavimas', 'pos.sale_toggle_title': 'Rodyti tik nukainotas prekes', 'pos.sale_badge': 'NUOLAIDA',
             'pos.show_all_stock': 'Visos', 'pos.show_all_stock_title': 'Rodyti ir modelius, kurių šioje parduotuvėje nėra', 'pos.hidden_out_of_stock': 'dar yra, bet šioje parduotuvėje jų nėra.',
             'toast.dismiss': 'Uždaryti',
-            'clearance.final_sale_tag': 'GALUTINIS PARDAVIMAS', 'clearance.final_sale_title': 'Nukainota prekė — galutinis pardavimas, negrąžinama ir nekeičiama',
-            'returns.final_sale_blocked': 'Nukainotos prekės yra galutinis pardavimas – jų grąžinti ar keisti negalima.',
+            'clearance.final_sale_tag': 'IŠPARDAVIMAS', 'clearance.final_sale_title': 'Išpardavimas. Prekė negrąžinama', 'clearance.no_return': 'Prekė negrąžinama',
+            'cart.sale_no_disc': 'Išpardavimo prekėms papildoma nuolaida netaikoma',
+            'returns.final_sale_blocked': 'Išpardavimo prekė negrąžinama.',
             'storage.badge': 'SANDĖLYJE', 'storage.in_storage_title': 'Sandėlyje šioje parduotuvėje',
             'storage.in_storage_suffix': 'sandėlyje', 'storage.on_display_suffix': 'prekyboje',
             'storage.moved_to_storage_prefix': 'Perkelta į sandėlį:', 'storage.moved_to_display_prefix': 'Perkelta į prekybą:',
@@ -3269,6 +3322,16 @@
             'storage.batch_submitted_prefix': 'Paketas pateiktas —', 'storage.batch_partial_prefix': 'perkelta,',
             'storage.batch_partial_suffix': 'nepavyko — patikrinkite nepavykusias eilutes ir nuskaitykite iš naujo.',
             'storage.leave_confirm': 'Turite nepateiktų nuskaitymų sandėlio pakete. Išeiti nepateikus? Jie bus prarasti.',
+            'sale.open': 'Nukainoti', 'sale.open_title': 'Nuskenuokite prekę ir nukainokite tik ją',
+            'sale.title': 'Į išpardavimą', 'sale.sub': 'Nukainojamas tik šis vienetas. Kiti lieka pilna kaina.',
+            'sale.scan_ph': 'Nuskenuokite prekės etiketę', 'sale.on_display': 'Prekyboje', 'sale.other_price': 'Kita kaina',
+            'sale.preview': 'Tokia etiketė bus atspausdinta', 'sale.confirm': 'Nukainoti ir spausdinti etiketę',
+            'sale.undo': 'Atšaukti nukainojimą (grąžinti pilną kainą)', 'sale.not_found': 'Prekė nerasta:',
+            'sale.none_display': 'Šioje parduotuvėje prekyboje nėra. Pirma perkelkite iš sandėlio.', 'sale.no_price': 'Ši prekė dar neturi kainos.',
+            'sale.done': 'Nukainota', 'sale.printed': 'Etiketė išsiųsta į spausdintuvą. Skenuokite kitą prekę.',
+            'sale.print_failed': 'Kaina pakeista, bet etiketė neatspausdinta. Sutvarkykite spausdintuvą ir spauskite „Spausdinti etiketę“.', 'sale.reprint': 'Spausdinti etiketę',
+            'sale.undone': 'Grąžinta pilna kaina', 'sale.undone_old_label': 'Užklijuokite naują pilnos kainos etiketę ant išpardavimo etiketės.',
+            'sale.net_error': 'Ryšio klaida. Nuskenuokite prekę dar kartą ir patikrinkite, ar ji nukainota.', 'sale.today': 'Ką tik nukainota',
             'markdown.title': 'Nukainoti', 'markdown.mark_down_title': 'Nukainoti dalį prekių',
             'markdown.qty_label': 'Kiek vienetų?', 'markdown.price_label': 'Nauja kaina (€)',
             'markdown.reason_label': 'Priežastis', 'markdown.reason_damaged': 'Pažeista',
@@ -3418,7 +3481,7 @@
             'sup.load_failed': 'Nepavyko įkelti tiekėjų:', 'sup.name_required': 'Būtina įvesti tiekėjo pavadinimą.', 'sup.saved': 'Tiekėjas išsaugotas.',
             'receipt.cashier': 'Kasininkas:', 'receipt.vat_incl': 'PVM (įskaič.)', 'receipt.total_label': 'VISO', 'receipt.change': 'Grąža',
             'receipt.receipt_label': 'Kvitas:', 'receipt.thank_you': 'Ačiū, kad apsipirkote pas mus!',
-            'receipt.final_sale_note': 'Galutinis pardavimas — negrąžinama ir nekeičiama',
+            'receipt.final_sale_note': 'Prekė negrąžinama',
             'receipt.tagline': 'Moterų drabužiai', 'receipt.copy': 'Kvito kopija', 'receipt.scan_hint': 'Nuskenuokite grąžinant ar keičiant', 'receipt.net_label': 'Be PVM', 'receipt.items_count': 'Prekių', 'receipt.pcs': 'vnt.', 'receipt.cash_given': 'Gauta grynųjų', 'receipt.basket_disc': 'Krepšelio nuolaida', 'receipt.company_code': 'Įm. k.', 'receipt.vat_code': 'PVM k.',
             'toast.load_catalog_failed': 'Nepavyko įkelti katalogo:', 'toast.no_stock_item': 'Šios prekės daugiau nėra sandėlyje.',
             'toast.added_item_prefix': 'Pridėta', 'toast.no_stock': 'Daugiau nėra sandėlyje.', 'toast.unexpected_error': 'Netikėta klaida:',
@@ -3687,6 +3750,9 @@
     // A cashier/manager check used in a couple of places below (marking an
     // item down is a price change, same permission line product_variants
     // writes already draw via the variants_write RLS policy / is_manager_or_admin()).
+    // Putting items on sale (and undoing it) is admin only — owner decision
+    // 2026-12-17; the server RPCs check the same.
+    function canMarkToSale() { return !!(PROFILE && PROFILE.role === 'admin'); }
     function isManagerOrAdmin() { return !!(PROFILE && (PROFILE.role === 'admin' || PROFILE.role === 'manager')); }
 
     /* Reorder list — see the restock card section below. Kept as plain
@@ -4073,6 +4139,7 @@
         document.getElementById('navSuppliers').style.display = (PROFILE.role === 'admin' || PROFILE.role === 'manager') ? 'flex' : 'none';
         document.getElementById('navOverridePin').style.display = (PROFILE.role === 'admin' || PROFILE.role === 'manager') ? 'flex' : 'none';
         document.getElementById('navCatalog').style.display = PROFILE.role === 'admin' ? 'flex' : 'none'; // admin only for now
+        document.getElementById('markToSaleBtn').classList.toggle('hidden', !canMarkToSale());
         updateCachedLoginBanner();
         toast(t('offline.profile_reverified_toast'), 'success');
     }
@@ -4382,6 +4449,7 @@
         document.getElementById('navSuppliers').style.display = (PROFILE.role === 'admin' || PROFILE.role === 'manager') ? 'flex' : 'none';
         document.getElementById('navOverridePin').style.display = (PROFILE.role === 'admin' || PROFILE.role === 'manager') ? 'flex' : 'none';
         document.getElementById('navCatalog').style.display = PROFILE.role === 'admin' ? 'flex' : 'none'; // admin only for now
+        document.getElementById('markToSaleBtn').classList.toggle('hidden', !canMarkToSale());
         updateCachedLoginBanner();
         initWeatherWidget(); // fire-and-forget, never blocks app boot
         updateDeviceBadge(); // managers/admins see the Devices button at once; cashiers never do
@@ -4763,6 +4831,8 @@
         if (receiveContext) { handleReceiveScan(code); return; }
         if (scanTransferContext) { handleTransferScan(code); return; }
         if (returnsModalOpen) { handleReturnScan(code); return; }
+        // Put-on-sale window open: a scan picks the item to mark down, it never sells it.
+        if (document.getElementById('saleModal').classList.contains('active')) { handleSaleScan(code); return; }
         // Storage tab is a self-contained scan-in/scan-out screen while
         // it's the active view — a scan there moves stock, it never adds
         // to a sale (the cart isn't even visible on that screen). This
@@ -5008,7 +5078,7 @@
                 const res = await sb.from('products')
                     .select(`id, name, base_barcode, description, image_url, category, is_active, size_range, composition, supplier_id,
                     product_colors ( id, color_name, color_hex, image_url,
-                        product_variants ( id, size, sku, price, cost_price, vat_rate, is_active, is_clearance, clearance_reason, source_variant_id,
+                        product_variants ( id, size, sku, price, cost_price, vat_rate, is_active, is_clearance, clearance_reason, source_variant_id, original_price, sale_pct,
                             inventory ( quantity, reserved_quantity, storage_quantity, location_id, safety_stock_threshold )
                         )
                     ),
@@ -5062,6 +5132,7 @@
                         colorId: color.id, colorName: color.color_name, colorHex: color.color_hex,
                         colorImage: color.image_url,
                         isClearance: !!v.is_clearance, clearanceReason: v.clearance_reason || null, sourceVariantId: v.source_variant_id || null,
+                        originalPrice: v.original_price != null ? Number(v.original_price) : null, salePct: v.sale_pct || null, // sale items only
                         stock: invRow ? invRow.quantity : 0,
                         reserved: invRow ? invRow.reserved_quantity : 0,
                         storageStock: invRow ? (invRow.storage_quantity || 0) : 0, // at VIEW_LOCATION_ID only — see stockByLocation for other stores
@@ -5723,7 +5794,7 @@
                 variantId: v.id, productId: p.id, name: p.name, img: p.image_url,
                 size: v.size, colorName: v.colorName, colorHex: v.colorHex,
                 price: Number(v.price), qty: 1, maxStock: v.stock, linePct: 0,
-                isClearance: !!v.isClearance, // final-sale marker — shown on the cart line + receipt, non-refundable
+                isClearance: !!v.isClearance, originalPrice: v.originalPrice, salePct: v.salePct, // final-sale marker — shown on the cart line + receipt, non-refundable
                 vatRate: Number(v.vatRate) || 0 // kept only for the offline-receipt VAT estimate, see queueSaleLocally()
             });
         }
@@ -5801,7 +5872,7 @@
                 variantId: v.id, productId: p.id, name: p.name, img: p.image_url,
                 size: v.size, colorName: v.colorName, colorHex: v.colorHex,
                 price: Number(v.price), qty: 1, maxStock: v.stock, linePct: 0,
-                isClearance: !!v.isClearance,
+                isClearance: !!v.isClearance, originalPrice: v.originalPrice, salePct: v.salePct,
                 vatRate: Number(v.vatRate) || 0,
                 oversold: true
             });
@@ -5982,7 +6053,7 @@
 
     function setLineDiscount(vid, val) {
         const item = cart.find(c => c.variantId === vid);
-        if (!item) return;
+        if (!item || item.isClearance) return; // sale items get no extra discount
         let pct = parseFloat(val); if (isNaN(pct) || pct < 0) pct = 0; if (pct > 100) pct = 100;
         item.linePct = pct;
         updateCartUI();
@@ -5994,6 +6065,10 @@
 
     function cartSubtotal() { return round2(cart.reduce((s,i) => s + cartLineTotal(i), 0)); }
 
+    // Sale (marked-down) items never get a basket or line discount on top, so
+    // every basket discount is worked out on the other items only.
+    function cartDiscountable() { return round2(cart.reduce((s,i) => s + (i.isClearance ? 0 : cartLineTotal(i)), 0)); }
+
     // 5% / 10%: the payable total is rounded UP to whole euros (no cents),
     // so the discount is the subtotal minus that whole-euro total.
     function presetDiscountAmount(subtotal, pct) {
@@ -6004,7 +6079,8 @@
         const v = parseFloat((document.getElementById('basketDiscValue').value || '').replace(',', '.'));
         return isNaN(v) || v < 0 ? 0 : v;
     }
-    function basketDiscountAmount(subtotal) {
+    function basketDiscountAmount() {
+        const subtotal = cartDiscountable();
         if (basketDiscMode === 'P5') return presetDiscountAmount(subtotal, 5);
         if (basketDiscMode === 'P10') return presetDiscountAmount(subtotal, 10);
         if (basketDiscMode === 'SPECIAL') return round2(Math.min(specialDiscountValue(), subtotal));
@@ -6038,7 +6114,7 @@
     function updateSpecialDiscHint() {
         const el = document.getElementById('specialDiscHint');
         if (basketDiscMode !== 'SPECIAL') { el.style.display = 'none'; return; }
-        const sub = cartSubtotal(), val = specialDiscountValue();
+        const sub = cartDiscountable(), val = specialDiscountValue();
         el.className = 'special-disc-hint';
         el.style.display = 'block';
         if (!val || sub <= 0) { el.textContent = ''; return; }
@@ -6051,7 +6127,7 @@
         }
         el.textContent = t('cart.special_hint')
             .replace('{pct}', pct.toFixed(1).replace('.', ','))
-            .replace('{total}', money(round2(sub - val)));
+            .replace('{total}', money(round2(cartSubtotal() - val)));
     }
 
     /* ---- Discount cap (CLAUDE.md §11) -------------------------------------
@@ -6060,8 +6136,8 @@
        manager PIN, which unlocks it for the rest of this sale only. The
        server (rpc_process_pos_sale) re-checks and records the approver. */
     function effectiveBasketDiscPct() {
-        const sub = cartSubtotal();
-        return sub > 0 ? basketDiscountAmount(sub) / sub * 100 : 0;
+        const sub = cartDiscountable();
+        return sub > 0 ? basketDiscountAmount() / sub * 100 : 0;
     }
     function effectiveDiscountPct() {
         return Math.max(effectiveBasketDiscPct(), cart.reduce((m, i) => Math.max(m, i.linePct || 0), 0));
@@ -6073,7 +6149,7 @@
         cart.forEach(i => { if ((i.linePct || 0) > CASHIER_DISCOUNT_CAP) i.linePct = CASHIER_DISCOUNT_CAP; });
         const el = document.getElementById('basketDiscValue');
         if (basketDiscMode === 'SPECIAL') {
-            const capEur = Math.floor(cartSubtotal() * CASHIER_DISCOUNT_CAP) / 100;
+            const capEur = Math.floor(cartDiscountable() * CASHIER_DISCOUNT_CAP) / 100;
             if (specialDiscountValue() > capEur) el.value = capEur.toFixed(2).replace('.', ',');
         }
         updateCartUI();
@@ -6326,7 +6402,7 @@
 
     function cartGrandTotal() {
         const sub = cartSubtotal();
-        return Math.max(0, round2(sub - basketDiscountAmount(sub)));
+        return Math.max(0, round2(sub - basketDiscountAmount()));
     }
 
     function isRemoteView() { return VIEW_LOCATION_ID !== DEVICE_LOCATION_ID; }
@@ -6340,7 +6416,8 @@
         } else {
             c.innerHTML = cart.map(i => {
                 const lineTotal = cartLineTotal(i);
-                const showOrig = i.linePct > 0;
+                const wasPrice = i.isClearance && i.originalPrice > i.price ? i.originalPrice : i.price;
+                const showOrig = i.linePct > 0 || wasPrice > i.price;
                 // Optional, click-to-reveal only — see productStorageSiblings()
                 // above. Nothing renders here at all if there's nothing in
                 // storage for this product, so a normal sale looks exactly
@@ -6357,11 +6434,12 @@
                             <div class="cart-variant-row">
                                 <span class="variant-tag">${i.size}</span>
                                 <div class="cart-color-dot" style="background-color:${i.colorHex}"></div>
-                                ${i.isClearance ? `<span class="sale-badge" style="margin:0;" title="${t('clearance.final_sale_title')}">${t('clearance.final_sale_tag')}</span>` : ''}
+                                ${i.isClearance ? `<span class="sale-badge" style="margin:0;" title="${t('clearance.final_sale_title')}">${t('clearance.final_sale_tag')}${i.salePct ? ` −${i.salePct}%` : ''}</span>` : ''}
                             </div>
+                            ${i.isClearance ? `<div class="sale-no-return">${t('clearance.no_return')}</div>` : ''}
                         </div>
                         <div class="cart-item-price">
-                            ${showOrig ? `<div class="orig">${money(i.price*i.qty)}</div>` : ''}
+                            ${showOrig ? `<div class="orig">${money(wasPrice*i.qty)}</div>` : ''}
                             <div>${money(lineTotal)}</div>
                         </div>
                         <button class="remove-btn" onclick="removeFromCart(${i.variantId})"><i class="fas fa-times"></i></button>
@@ -6372,7 +6450,7 @@
                             <span style="min-width:16px; text-align:center; font-size:0.85rem;">${i.qty}</span>
                             <button class="qty-btn" onclick="changeQty(${i.variantId}, 1)">+</button>
                         </div>
-                        ${!remote ? `<div class="line-disc">${t('cart.disc_label')} <input type="number" min="0" max="100" value="${i.linePct}" onchange="setLineDiscount(${i.variantId}, this.value)">%</div>` : ''}
+                        ${!remote && !i.isClearance ? `<div class="line-disc">${t('cart.disc_label')} <input type="number" min="0" max="100" value="${i.linePct}" onchange="setLineDiscount(${i.variantId}, this.value)">%</div>` : ''}
                     </div>
                 </div>`;
             }).join('');
@@ -6388,7 +6466,7 @@
     function updateCartTotals() {
         const remote = isRemoteView();
         const sub = cartSubtotal();
-        const discAmt = basketDiscountAmount(sub);
+        const discAmt = basketDiscountAmount();
         const total = cartGrandTotal();
 
         document.getElementById('subtotalDisplay').innerText = money(sub);
@@ -6396,6 +6474,7 @@
         document.getElementById('discountDisplay').innerText = '-' + money(discAmt);
         document.getElementById('totalDisplay').innerText = money(total);
         updateSpecialDiscHint();
+        document.getElementById('saleNoDiscHint').style.display = basketDiscMode !== 'NONE' && cart.some(i => i.isClearance) ? 'block' : 'none';
 
         document.getElementById('cartControls').style.display = remote ? 'none' : 'block';
         document.getElementById('changeRow').style.display = 'none';
@@ -6525,7 +6604,7 @@
         // Discount cap (CLAUDE.md §11): over 25% needs an admin/manager PIN.
         // Prompt for it before doing anything else; abort the sale if declined
         // (the server rejects it too, but this keeps the flow clean).
-        if (basketDiscMode === 'SPECIAL' && specialDiscountValue() > cartSubtotal() + 0.001) {
+        if (basketDiscMode === 'SPECIAL' && specialDiscountValue() > cartDiscountable() + 0.001) {
             toast(t('cart.special_over'), 'warn');
             document.getElementById('basketDiscValue').focus();
             return;
@@ -6564,7 +6643,7 @@
         const total = cartGrandTotal();
         // Every basket discount goes to the server as a € amount (FIXED), so
         // the whole-euro rounding of 5% / 10% is stored exactly.
-        const discEur = basketDiscountAmount(cartSubtotal());
+        const discEur = basketDiscountAmount();
 
         let cashTendered = 0, cardAmount = 0;
         if (paymentMethod === 'CASH') cashTendered = parseFloat(document.getElementById('cashTenderedInput').value) || 0;
@@ -9330,7 +9409,7 @@
                 const incomingBadge = incomingQty > 0
                     ? `<span class="sre-incoming-badge" title="${t('inv.incoming_badge_title')}">+${incomingQty} ${t('inv.incoming_badge_suffix')}</span>`
                     : '';
-                const markdownBtn = prefill.isClearance
+                const markdownBtn = !canMarkToSale() ? '' : prefill.isClearance
                     ? `<button class="icon-btn-sm" onclick="openUndoMarkdownModal(${prefill.variantId}, '${escapeHtml(prefill.contextLabel||'')}', ${s.id})" title="${t('markdown.undo_title')} — ${escapeHtml(s.name)}"><i class="fas fa-rotate-left"></i></button>`
                     : `<button class="icon-btn-sm" onclick="openMarkdownModal(${prefill.variantId}, '${escapeHtml(prefill.contextLabel||'')}', ${Number(prefill.price)||0}, ${s.id})" title="${t('markdown.mark_down_title')} — ${escapeHtml(s.name)}"><i class="fas fa-tag"></i></button>`;
                 const staged = editingProductId ? ((pendingStock[editingProductId] || {})[`${prefill.variantId}:${s.id}`] || 0) : 0;
@@ -10592,7 +10671,7 @@
     function findVariantContext(variantId) {
         for (const p of products) {
             const v = (p.variants || []).find(x => x.id === variantId);
-            if (v) return { productId: p.id, productName: p.name, baseBarcode: p.base_barcode || '', sizeRange: p.size_range || null, composition: p.composition || null, colorName: v.colorName, colorHex: v.colorHex, size: v.size, price: v.price, costPrice: v.costPrice, sku: v.sku };
+            if (v) return { productId: p.id, productName: p.name, baseBarcode: p.base_barcode || '', sizeRange: p.size_range || null, composition: p.composition || null, colorName: v.colorName, colorHex: v.colorHex, size: v.size, price: v.price, costPrice: v.costPrice, sku: v.sku, originalPrice: v.originalPrice, salePct: v.salePct };
         }
         return null;
     }
@@ -10886,8 +10965,8 @@
     /* ============================================================
        CLEARANCE / MARKDOWN — split N units off a variant into a new,
        separately-barcoded variant with its own price (see
-       rpc_create_clearance_variant / rpc_remove_from_clearance, migration
-       18). The new variant is a completely normal product_variants row —
+       rpc_mark_to_sale / rpc_remove_from_clearance, migration
+       20261217200000). The new variant is a completely normal product_variants row —
        it scans, sells, and shows up in search exactly like any other, the
        only difference is is_clearance=true and its own price/sku.
        ============================================================ */
@@ -10911,12 +10990,12 @@
         const reason = document.getElementById('markdownReason').value;
         const notes = document.getElementById('markdownNotes').value.trim() || null;
 
-        const { data, error } = await sb.rpc('rpc_create_clearance_variant', {
-            p_source_variant_id: currentMarkdownTarget.variantId,
+        const { data, error } = await sb.rpc('rpc_mark_to_sale', {
+            p_variant_id: currentMarkdownTarget.variantId,
             p_location_id: currentMarkdownTarget.locationId,
             p_quantity: qty,
             p_price: price,
-            p_clearance_reason: reason,
+            p_reason: reason,
             p_notes: notes
         });
         if (error) { toast(error.message, 'error'); return; }
@@ -10930,8 +11009,206 @@
         // physical barcode anywhere yet until this prints. This is exactly
         // what pendingLabelsBtn/Print Labels (right here in Manage Catalog)
         // is for, so the markdown → label step never leaves this screen.
-        const ctx = findVariantContext(data.new_variant_id);
+        const ctx = findVariantContext(data.variant_id);
         if (ctx) addToPendingLabels([{ ...ctx, copies: qty }]);
+    }
+
+    /* ============================================================
+       PUT ON SALE (Į išpardavimą) — design approved 2026-12-17.
+       Scan one garment -> tap a % -> that single unit moves to its own sale
+       SKU (rpc_mark_to_sale) and the new label prints. Scanning a sale label
+       offers a deeper % or undo. Always this till's own shop, display stock
+       only. Nothing here touches the basket.
+       ============================================================ */
+    const SALE_PCTS = [30, 50, 70, 90];
+    let saleTarget = null;  // { variantId, pct, price } — the variant is looked up fresh, the catalogue can reload meanwhile
+    let saleLog = [];       // marked down since the window was opened
+    let saleReprint = null; // label to print again after a printer error
+    let saleBusy = false;
+    let saleRenderSeq = 0;
+
+    function findVariantById(id) {
+        for (const p of products) {
+            const v = p.variants.find(x => x.id === id);
+            if (v) return { product: p, variant: v };
+        }
+        return null;
+    }
+    function saleDisplayQty(v) { return ((v.stockByLocation || {})[DEVICE_LOCATION_ID] || {}).quantity || 0; }
+    // The price before the FIRST markdown: what every % is counted from.
+    function saleBasePrice(v) { return Number((v.isClearance && v.originalPrice) || v.price) || 0; }
+    function salePriceFor(v, pct) { return Math.floor(saleBasePrice(v) * (100 - pct) / 100 + 1e-6); } // whole euros, rounded down
+
+    function openSaleModal() {
+        if (!canMarkToSale()) return;
+        saleTarget = null; saleLog = []; saleReprint = null;
+        document.getElementById('saleStoreLabel').innerText = STORES.find(s => s.id === DEVICE_LOCATION_ID)?.name || '';
+        document.getElementById('saleScanInput').value = '';
+        setSaleMsg('');
+        renderSaleTarget();
+        renderSaleLog();
+        document.getElementById('saleModal').classList.add('active');
+        document.getElementById('saleScanInput').focus();
+    }
+
+    function setSaleMsg(html, isError) {
+        document.getElementById('saleMsg').innerHTML = html ? `<div class="sale-msg${isError ? ' err' : ''}">${html}</div>` : '';
+    }
+
+    async function handleSaleScan(rawCode) {
+        const code = (rawCode || '').trim();
+        if (!code || saleBusy) return;
+        setSaleMsg('');
+        let hit = findVariantBySku(code);
+        // Same stale-catalogue retry as resolveScan(): reload once before saying no.
+        if (!hit || saleDisplayQty(hit.variant) <= 0) {
+            await loadInventory();
+            hit = findVariantBySku(code);
+        }
+        saleTarget = null;
+        const fail = (msg) => { renderSaleTarget(); setSaleMsg(escapeHtml(msg), true); alertSound('warn'); };
+        if (!hit) return fail(`${t('sale.not_found')} ${code}`);
+        if (!(Number(hit.variant.price) > 0)) return fail(t('sale.no_price'));
+        if (saleDisplayQty(hit.variant) <= 0) return fail(t('sale.none_display'));
+        saleTarget = { variantId: hit.variant.id, pct: null, price: null };
+        renderSaleTarget();
+    }
+
+    function renderSaleTarget() {
+        const body = document.getElementById('saleBody');
+        const hit = saleTarget && findVariantById(saleTarget.variantId);
+        if (!hit) { body.innerHTML = ''; return; }
+        const { product: p, variant: v } = hit;
+        const img = v.colorImage || p.image_url;
+        body.innerHTML = `
+            <div class="sale-item">
+                ${img ? `<img src="${escapeHtml(img)}" alt="">` : ''}
+                <div>
+                    <b>${escapeHtml(p.base_barcode || '')} ${escapeHtml(p.name)}</b>
+                    ${v.isClearance ? `<span class="sale-badge">${t('clearance.final_sale_tag')}${v.salePct ? ` −${v.salePct}%` : ''}</span>` : ''}
+                    <div class="muted" style="font-size:0.85rem;">${escapeHtml(v.colorName)} · ${escapeHtml(v.size)} · ${t('sale.on_display')}: ${saleDisplayQty(v)}</div>
+                </div>
+                <div class="sale-now">${v.isClearance && v.originalPrice ? `<s>${money(v.originalPrice)}</s>` : ''}${money(v.price)}</div>
+            </div>
+            <div class="sale-pcts">${SALE_PCTS.map(pct => {
+                const price = salePriceFor(v, pct);
+                return `<button type="button" class="sale-pct" data-pct="${pct}" ${price > 0 && price < Number(v.price) ? '' : 'disabled'} onclick="pickSalePct(${pct})"><b>−${pct}%</b>€${price}</button>`;
+            }).join('')}</div>
+            <div class="sale-other"><label for="saleOtherPrice">${t('sale.other_price')}</label>
+                <input type="text" inputmode="decimal" class="form-input" id="saleOtherPrice" placeholder="0,00" autocomplete="off" oninput="typeSalePrice()" onkeydown="if(event.key==='Enter'){event.preventDefault();}"></div>
+            <div class="sale-preview hidden" id="salePreview"><span class="muted" style="font-size:0.82rem;">${t('sale.preview')}</span><div id="salePreviewLabel"></div></div>
+            <button class="btn btn-primary btn-block" id="saleConfirmBtn" disabled onclick="confirmSale()"><i class="fas fa-tag"></i> ${t('sale.confirm')}</button>
+            ${v.isClearance && v.sourceVariantId ? `<button class="btn btn-ghost btn-block" style="margin-top:8px;" onclick="undoSale()"><i class="fas fa-rotate-left"></i> ${t('sale.undo')}</button>` : ''}`;
+        // Keep the scanner pointed at the scan field, never at the price field.
+        document.getElementById('saleScanInput').focus();
+    }
+
+    function pickSalePct(pct) {
+        const hit = saleTarget && findVariantById(saleTarget.variantId);
+        if (!hit) return;
+        document.getElementById('saleOtherPrice').value = '';
+        Object.assign(saleTarget, { pct, price: salePriceFor(hit.variant, pct) });
+        document.getElementById('saleScanInput').focus();
+        refreshSaleChoice(hit);
+    }
+
+    function typeSalePrice() {
+        const hit = saleTarget && findVariantById(saleTarget.variantId);
+        if (!hit) return;
+        const price = round2(parseMoney(document.getElementById('saleOtherPrice').value));
+        const ok = price > 0 && price < Number(hit.variant.price);
+        const pct = ok ? Math.floor((1 - price / saleBasePrice(hit.variant)) * 100 + 1e-6) : 0;
+        Object.assign(saleTarget, pct >= 1 ? { pct, price } : { pct: null, price: null });
+        refreshSaleChoice(hit, true);
+    }
+
+    async function refreshSaleChoice({ variant: v }, typed) {
+        const { pct, price } = saleTarget, seq = ++saleRenderSeq;
+        document.querySelectorAll('#saleBody .sale-pct').forEach(b => b.classList.toggle('active', !typed && Number(b.dataset.pct) === pct));
+        document.getElementById('saleConfirmBtn').disabled = !pct;
+        document.getElementById('salePreview').classList.toggle('hidden', !pct);
+        if (!pct) return;
+        const rootSku = v.sku.replace(/-S(\d{1,2}[A-Z]?|ALE-[0-9a-f]{4})$/, '');
+        const zpl = await buildVariantLabelZpl({ ...findVariantContext(v.id), sku: `${rootSku}-S${pct}`, price, originalPrice: saleBasePrice(v), salePct: pct });
+        const holder = document.getElementById('salePreviewLabel');
+        if (seq === saleRenderSeq && holder) holder.replaceChildren(zplToCanvas(zpl));
+    }
+
+    // Prints one label; on failure the window keeps a "print again" button.
+    async function printSaleLabel(ctx, okHtml) {
+        saleReprint = null;
+        try {
+            await printZplLabel(await buildVariantLabelZpl(ctx, 1));
+            setSaleMsg(okHtml);
+        } catch (e) {
+            saleReprint = { ctx, okHtml };
+            alertSound('warn');
+            setSaleMsg(`${escapeHtml(t('sale.print_failed'))}<br><small>${escapeHtml(e.message)}</small><br><button class="btn btn-primary" onclick="saleReprint && printSaleLabel(saleReprint.ctx, saleReprint.okHtml)"><i class="fas fa-print"></i> ${t('sale.reprint')}</button>`, true);
+        }
+    }
+
+    async function runSaleAction(fn) {
+        if (saleBusy) return;
+        saleBusy = true;
+        document.querySelectorAll('#saleBody button').forEach(b => { b.disabled = true; });
+        try { await fn(); }
+        catch (e) {
+            saleTarget = null;
+            await loadInventory().catch(() => {});
+            renderSaleTarget();
+            setSaleMsg(escapeHtml(isNetworkError(e) ? t('sale.net_error') : e.message), true);
+            alertSound('warn');
+        } finally {
+            saleBusy = false;
+            if (document.getElementById('saleModal').classList.contains('active')) document.getElementById('saleScanInput').focus();
+        }
+    }
+
+    function confirmSale() {
+        if (!saleTarget || !saleTarget.pct) return;
+        const { variantId, pct, price } = saleTarget;
+        return runSaleAction(async () => {
+            const { data, error } = await sb.rpc('rpc_mark_to_sale', { p_variant_id: variantId, p_location_id: DEVICE_LOCATION_ID, p_price: price, p_sale_pct: pct });
+            if (error) throw error;
+            // Built from the loaded catalogue plus the server's answer, so the
+            // label prints without waiting for (or depending on) a reload.
+            const ctx = { ...findVariantContext(variantId), sku: data.sku, price: Number(data.price), originalPrice: Number(data.original_price), salePct: data.sale_pct };
+            saleTarget = null;
+            dropFromSaleLog(findVariantContext(variantId).sku); // a deeper % replaces the first one
+            saleLog.unshift(ctx);
+            renderSaleTarget();
+            renderSaleLog();
+            await printSaleLabel(ctx, `<b>${t('sale.done')}: ${escapeHtml(ctx.baseBarcode)} ${escapeHtml(ctx.productName)} ${escapeHtml(ctx.size)} → ${money(ctx.price)}</b><br>${t('sale.printed')}`);
+            await loadInventory();
+        });
+    }
+
+    function undoSale() {
+        const hit = saleTarget && findVariantById(saleTarget.variantId);
+        if (!hit) return;
+        const v = hit.variant;
+        return runSaleAction(async () => {
+            const { error } = await sb.rpc('rpc_remove_from_clearance', { p_clearance_variant_id: v.id, p_location_id: DEVICE_LOCATION_ID, p_quantity: 1, p_notes: null });
+            if (error) throw error;
+            saleTarget = null;
+            renderSaleTarget();
+            dropFromSaleLog(v.sku);
+            renderSaleLog();
+            await loadInventory();
+            const ctx = findVariantContext(v.sourceVariantId);
+            const done = `<b>${t('sale.undone')}${ctx ? `: ${escapeHtml(ctx.baseBarcode)} ${escapeHtml(ctx.productName)} ${escapeHtml(ctx.size)} → ${money(ctx.price)}` : ''}</b>`;
+            if (ctx) await printSaleLabel(ctx, `${done}<br>${t('sale.undone_old_label')}`);
+            else setSaleMsg(done);
+        });
+    }
+
+    function dropFromSaleLog(sku) {
+        const i = saleLog.findIndex(c => c.sku === sku);
+        if (i >= 0) saleLog.splice(i, 1);
+    }
+    function renderSaleLog() {
+        document.getElementById('saleLog').innerHTML = saleLog.length ? `<b>${t('sale.today')} (${saleLog.length})</b>` + saleLog.map(c =>
+            `<div><span>${escapeHtml(c.baseBarcode)} ${escapeHtml(c.productName)} · ${escapeHtml(c.colorName)} · ${escapeHtml(c.size)}</span><span style="white-space:nowrap;"><s class="muted">${money(c.originalPrice)}</s> <b>${money(c.price)}</b> <span class="sale-badge" style="margin:0;">−${c.salePct}%</span></span></div>`).join('') : '';
     }
 
     function openUndoMarkdownModal(variantId, label, locationId = null) {
@@ -11800,7 +12077,10 @@
     function refundMoneyRound(n) { return Math.round((n + (n >= 0 ? 1e-9 : -1e-9)) * 100) / 100; }
     function refundLineEstimate(item) {
         if (!item.selectedQty) return 0;
-        const ratio = refundOrder.subtotal > 0 ? refundOrder.grand_total / refundOrder.subtotal : 1;
+        // Sale items never carry a share of the basket discount (mirrors rpc_refund_order).
+        const onSale = refundOrder.items.reduce((s, it) => s + (it.is_clearance ? Number(it.total_price) : 0), 0);
+        const base = refundOrder.subtotal - onSale;
+        const ratio = base > 0.001 ? Math.max(refundOrder.grand_total - onSale, 0) / base : 1;
         const pre = refundMoneyRound((item.total_price / item.quantity) * item.selectedQty);
         return refundMoneyRound(pre * ratio);
     }
@@ -13240,7 +13520,7 @@
             status: o.status,
             items: items.map(l => ({
                 name: l.product_name, color: l.color_name, size: l.size, qty: l.quantity,
-                unit: Number(l.unit_price), total: Number(l.total_price), code: l.base_barcode || l.sku || '',
+                unit: Number(l.unit_price), total: Number(l.total_price), code: l.base_barcode || l.sku || '', finalSale: isSaleSku(l.sku),
                 struck: l.status !== 'COMPLETED' || l.is_refunded, here: l.order_item_id === orderItemId
             })),
             subtotal, lineDisc: discTotal, orderDisc, total: grand, vat,
@@ -13763,15 +14043,20 @@
     // order that had activity on the selected day (they share one
     // created_at), so grouping by order_id here is complete without a
     // second query.
+    // Sale SKUs end in -S<pct> (rpc_mark_to_sale) or -SALE-xxxx (older markdowns).
+    // Read from the SKU because a sold-out sale item is no longer in `products`.
+    function saleSkuPct(sku) { const m = /-S(\d{1,2})[A-Z]?$/.exec(sku || ''); return m ? Number(m[1]) : null; }
+    function isSaleSku(sku) { return saleSkuPct(sku) !== null || /-SALE-[0-9a-f]{4}$/.test(sku || ''); }
+
     function computeOrderSubtotals(lines) {
-        const totals = new Map(); // order_id -> sum of its lines' oi.total_price
-        for (const l of lines) totals.set(l.order_id, (totals.get(l.order_id) || 0) + Number(l.total_price));
+        const totals = new Map(); // order_id -> sum of its discountable lines' oi.total_price
+        for (const l of lines) if (!isSaleSku(l.sku)) totals.set(l.order_id, (totals.get(l.order_id) || 0) + Number(l.total_price));
         return totals;
     }
 
     function basketDiscountShare(l, orderSubtotals) {
         const orderDisc = Number(l.order_discount_amount) || 0;
-        if (orderDisc <= 0) return 0;
+        if (orderDisc <= 0 || isSaleSku(l.sku)) return 0; // sale items get no basket discount
         const orderSub = orderSubtotals.get(l.order_id) || 0;
         if (orderSub <= 0) return 0;
         // Each line's share rounded independently — the sum of displayed
@@ -13840,7 +14125,7 @@
                             <tr class="${basketCls}" style="${l.status!=='COMPLETED'||l.is_refunded ? 'opacity:0.5; text-decoration:line-through;' : ''}">
                                 <td>${new Date(l.created_at).toLocaleTimeString(currentLocale(), {hour:'2-digit',minute:'2-digit'})}</td>
                                 <td class="muted${hoverCls}" ${hoverAttr}>${escapeHtml(l.base_barcode || '—')}</td>
-                                <td class="ds-item-cell${hoverCls}" ${hoverAttr}>${escapeHtml(l.product_name)}${l.oversold_note_id ? `<i class="fas fa-triangle-exclamation ds-oos-flag" title="${escapeHtml(l.oversold_note_body || '')}" onclick="showOversoldNoteFromRow(event, ${l.order_item_id})"></i>` : ''}</td>
+                                <td class="ds-item-cell${hoverCls}" ${hoverAttr}>${escapeHtml(l.product_name)}${isSaleSku(l.sku) ? ` <span class="sale-badge" style="margin:0;">${t('clearance.final_sale_tag')}${saleSkuPct(l.sku) ? ` −${saleSkuPct(l.sku)}%` : ''}</span>` : ''}${l.oversold_note_id ? `<i class="fas fa-triangle-exclamation ds-oos-flag" title="${escapeHtml(l.oversold_note_body || '')}" onclick="showOversoldNoteFromRow(event, ${l.order_item_id})"></i>` : ''}</td>
                                 <td>${escapeHtml(l.color_name)}</td>
                                 <td>${escapeHtml(l.size)}</td>
                                 <td>${l.quantity}</td>
@@ -14179,7 +14464,7 @@
                     </div>
                 </div>
                 <div class="restock-actions">
-                    <button class="btn btn-ghost" onclick="openMarkdownModal(${r.variant_id}, '${escapeHtml(rawLabel)}', ${Number(r.price) || 0}, ${r.location_id})"><i class="fas fa-tag"></i> ${t('dash.restock_markdown_cta')}</button>
+                    ${canMarkToSale() ? `<button class="btn btn-ghost" onclick="openMarkdownModal(${r.variant_id}, '${escapeHtml(rawLabel)}', ${Number(r.price) || 0}, ${r.location_id})"><i class="fas fa-tag"></i> ${t('dash.restock_markdown_cta')}</button>` : ''}
                     <button class="icon-btn-sm restock-decline-btn" onclick="declineRestockSuggestion(${r.variant_id}, ${r.location_id})" title="${t('dash.restock_decline')}"><i class="fas fa-xmark"></i></button>
                 </div>
             </div>`;
@@ -15348,7 +15633,8 @@ ${logoBlock}^FO${margin},${linkY}^A0N,${linkH},${linkH}^FB${W - margin*2},1,0,L,
         const priceBaselineMm = 7.9;
 
         const priceStr = `\u20AC${Number(ctx.price || 0).toFixed(2)}`;
-        const compLines = String(ctx.composition || '')
+        const onSale = Number(ctx.originalPrice) > Number(ctx.price) && Number(ctx.salePct) > 0;
+        const compLines = onSale ? [] : String(ctx.composition || '')
             .split(',').map(s => s.trim()).filter(Boolean).slice(0, 6);
 
         let priceFont = mm(8.0);
@@ -15361,13 +15647,16 @@ ${logoBlock}^FO${margin},${linkY}^A0N,${linkH},${linkH}^FB${W - margin*2},1,0,L,
         // can never push the block left of the QR column.
         const blockX = Math.max(gapStart, gapStart + Math.round((gapWidth - blockWidth) / 2));
 
-        const priceT = placeText(priceStr, priceFont, maxLineWidthDots, 'left', true, false, true, priceBaselineMm);
+        const priceT = onSale ? { g: null, y: 0 } : placeText(priceStr, priceFont, maxLineWidthDots, 'left', true, false, true, priceBaselineMm);
 
         let compBlock = '';
         compLines.forEach((line, i) => {
             const t = placeText(line, compFont, maxLineWidthDots, 'left', false, false, true, compFirstBaselineMm + i * compStepMm);
             if (t.g) compBlock += `^FO${blockX},${t.y}${t.g}^FS\n`;
         });
+
+        // Sale item: same label, only the centre column changes.
+        if (onSale) compBlock = `^FO${mm(23.5)},${mm(1.5)}${saleCentreToZplGraphic(ctx, mm)}^FS\n`;
 
         // --- RIGHT: size range (top) + logo (large, centred) + Facebook
         // row (bottom, right-aligned to the margin) ---
@@ -15417,6 +15706,88 @@ ${logoBlock}^FO${margin},${linkY}^A0N,${linkH},${linkH}^FB${W - margin*2},1,0,L,
 ${qrBlock}${field(skuT.g, qrColX, skuT.y)}${field(colourT.g, qrColX, colourT.y)}${field(priceT.g, blockX, priceT.y)}${compBlock}${field(sizeG, rightColX, margin)}${logoBlock}${webBlock}${fbBlock}^PQ${Math.max(1, copies|0)}
 ^XZ`;
         return zpl;
+    }
+
+    /* Centre of the SALE label (design approved 2026-12-17), drawn as one
+       graphic: old price struck through and a black -NN% box on one line, new
+       price, IŠPARDAVIMAS bar, "Prekė negrąžinama", composition (max 2 lines).
+       Occupies x 23.5-56.5 mm, y 1.5-25.5 mm; QR, colour, dress, size range
+       and web/Facebook row stay exactly as on the normal label. The wording is
+       always Lithuanian: it is for customers, not for the till's language. */
+    function saleCentreToZplGraphic(ctx, mm) {
+        const W = mm(33), H = mm(24), y = (v) => mm(v) - mm(1.5); // y() takes mm from the label's top
+        const canvas = document.createElement('canvas');
+        canvas.width = W; canvas.height = H;
+        const c = canvas.getContext('2d');
+        const font = (px, style) => { c.font = `${style} ${px}px 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif`; };
+        const fit = (text, px, maxW, style) => { font(px, style); while (px > 8 && c.measureText(text).width > maxW) font(--px, style); };
+        const eur = (n) => `€${Number(n).toFixed(2)}`;
+        c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
+
+        const boxW = mm(10.5), was = eur(ctx.originalPrice), now = eur(ctx.price);
+        c.fillStyle = '#000';
+        fit(was, mm(3.2), W - boxW - mm(1.5), '400');
+        c.fillText(was, 0, y(4.8));
+        c.fillRect(0, y(3.5), Math.ceil(c.measureText(was).width) + 2, 3);
+        c.fillRect(W - boxW, 0, boxW, mm(4.3));
+        fit(now, mm(8), W, 'italic 700');
+        c.fillText(now, 0, y(12.6));
+        c.fillRect(0, y(13.7), W, mm(4));
+        font(mm(2.6), '700');
+        c.fillText('Prekė negrąžinama', 0, y(20.6));
+
+        c.fillStyle = '#fff'; c.textAlign = 'center';
+        font(mm(3.2), '700'); c.fillText(`−${ctx.salePct}%`, W - boxW / 2, y(4.8));
+        font(mm(3), '700'); c.fillText('IŠPARDAVIMAS', W / 2, y(16.8));
+
+        // Composition: largest size (1.7 mm down to ~1.1 mm) that fits 2 lines,
+        // broken only at commas.
+        c.fillStyle = '#000'; c.textAlign = 'left';
+        const parts = String(ctx.composition || '').split(',').map(p => p.trim()).filter(Boolean);
+        let lines = [];
+        for (let px = mm(1.7); px >= 9; px--) {
+            font(px, 'italic 400');
+            lines = [];
+            for (const p of parts) {
+                const last = lines.length - 1;
+                if (last >= 0 && c.measureText(lines[last] + ', ' + p).width <= W) lines[last] += ', ' + p;
+                else { if (last >= 0) lines[last] += ','; lines.push(p); }
+            }
+            if (lines.length <= 2 && lines.every(l => c.measureText(l).width <= W)) break;
+        }
+        lines.slice(0, 2).forEach((l, i) => c.fillText(l, 0, y(23 + i * 1.9)));
+
+        const px4 = c.getImageData(0, 0, W, H).data, bytesPerRow = Math.ceil(W / 8);
+        let hex = '';
+        for (let yy = 0; yy < H; yy++) {
+            const row = new Uint8Array(bytesPerRow);
+            for (let xx = 0; xx < W; xx++) {
+                const i = (yy * W + xx) * 4;
+                if (0.299 * px4[i] + 0.587 * px4[i + 1] + 0.114 * px4[i + 2] < 160) row[xx >> 3] |= (0x80 >> (xx & 7));
+            }
+            for (const b of row) hex += b.toString(16).padStart(2, '0').toUpperCase();
+        }
+        const total = bytesPerRow * H;
+        return `^GFA,${total},${total},${bytesPerRow},${hex}`;
+    }
+
+    /* Draws a label built from ^FO/^GFA fields (all our QR-style labels) on a
+       canvas, dot for dot — the on-screen preview is the real print data. */
+    function zplToCanvas(zpl) {
+        const canvas = document.createElement('canvas');
+        canvas.width = Number(/\^PW(\d+)/.exec(zpl)[1]);
+        canvas.height = Number(/\^LL(\d+)/.exec(zpl)[1]);
+        const c = canvas.getContext('2d');
+        c.fillStyle = '#fff'; c.fillRect(0, 0, canvas.width, canvas.height);
+        c.fillStyle = '#000';
+        for (const m of zpl.matchAll(/\^FO(\d+),(\d+)\^GFA,\d+,\d+,(\d+),([0-9A-F]+)/g)) {
+            const x0 = Number(m[1]), y0 = Number(m[2]), bpr = Number(m[3]);
+            for (let i = 0; i < m[4].length / 2; i++) {
+                const b = parseInt(m[4].substr(i * 2, 2), 16);
+                for (let k = 0; b && k < 8; k++) if (b & (0x80 >> k)) c.fillRect(x0 + (i % bpr) * 8 + k, y0 + Math.floor(i / bpr), 1, 1);
+            }
+        }
+        return canvas;
     }
 
     /* Measures rendered text width in dots without producing a graphic —
@@ -15872,7 +16243,7 @@ ${qrBlock}${field(skuT.g, qrColX, skuT.y)}${field(colourT.g, qrColX, colourT.y)}
         // you don't want, no separate remove control needed.
         const items = p.variants.map(v => ({
             productName: p.name, baseBarcode: p.base_barcode || '', sizeRange: p.size_range || null, composition: p.composition || null,
-            colorName: v.colorName, size: v.size, price: v.price, sku: v.sku,
+            colorName: v.colorName, size: v.size, price: v.price, sku: v.sku, originalPrice: v.originalPrice, salePct: v.salePct,
             copies: Object.values(v.stockByLocation || {}).reduce((s, loc) => s + (loc.quantity || 0) + (loc.storage || 0), 0)
         }));
         openLabelPrintModal(`${t('labelmodal.print_labels_prefix')} ${p.name}`, p.size_range ? `${t('labelmodal.collection_sizes')} ${p.size_range}` : t('labelmodal.set_copies_hint'), items);
