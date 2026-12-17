@@ -514,8 +514,22 @@
         .disc-choice.active { border:2px solid var(--accent-color); background: rgba(107,37,69,0.10); color: var(--accent-color); }
         .disc-choice:active { transform: scale(.98); }
         .disc-choice:focus-visible { outline: 3px solid rgba(107,37,69,0.4); outline-offset: 1px; }
-        .special-disc-row { display:none; }
-        .special-disc-row input { width:100%; height:44px; box-sizing:border-box; background: var(--input-bg); border:2px solid var(--accent-color); border-radius:10px; color: var(--text-primary); padding: 0 14px; font: 600 1.05rem 'Inter', sans-serif; outline:none; }
+        .disc-choice[hidden] { display:none; }
+        .disc-choice .lbl-short { display:none; }
+        /* Seasonal 4th button: only while .has-promo is set (see syncDiscPromo) */
+        .disc-choices.has-promo { grid-template-columns:1.6fr repeat(3,1fr); gap:6px; }
+        .disc-choices.has-promo .disc-choice { min-width:0; }
+        .disc-choices.has-promo .disc-choice:not([data-mode="NONE"]) .lbl-full { display:none; }
+        .disc-choices.has-promo .disc-choice:not([data-mode="NONE"]) .lbl-short { display:inline; }
+        .special-disc-row { display:none; position:relative; }
+        .special-disc-row input { width:100%; height:44px; box-sizing:border-box; background: var(--input-bg); border:2px solid var(--accent-color); border-radius:10px; color: var(--text-primary); padding: 0 96px 0 14px; font: 600 1.05rem 'Inter', sans-serif; outline:none; }
+        .disc-unit { position:absolute; right:6px; top:4px; display:flex; }
+        .disc-unit-btn { position:relative; width:42px; height:36px; padding:0; border:1.5px solid #d9cfd4; background: var(--input-bg); color: var(--text-secondary); font: 700 0.9rem 'Inter', sans-serif; cursor:pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+        .disc-unit-btn::before { content:''; position:absolute; inset:-4px -1px; } /* 44px hit area */
+        .disc-unit-btn[data-unit="PCT"] { border-radius:8px 0 0 8px; }
+        .disc-unit-btn[data-unit="EUR"] { border-radius:0 8px 8px 0; border-left:none; }
+        .disc-unit-btn.active { background: rgba(107,37,69,0.10); color: var(--accent-color); box-shadow: inset 0 0 0 1.5px var(--accent-color); }
+        .disc-unit-btn:focus-visible { outline: 3px solid rgba(107,37,69,0.4); outline-offset: 1px; }
         .special-disc-hint { font-size:0.75rem; color: var(--text-secondary); margin: 6px 0 2px; min-height: 1em; }
         .special-disc-hint.warn { display:inline-block; color:#8a4b00; background:#fff4e0; border-radius:6px; padding:3px 8px; }
         .special-disc-hint.err { color: var(--danger-color); font-weight:600; }
@@ -1198,6 +1212,8 @@
             .cart-item { padding: 8px; border-radius: 10px; margin-bottom: 6px; }
             .cart-item .cart-thumb { width: 36px; height: 36px; }
             .discount-row select, .discount-row input { padding: 6px 8px; font-size: 0.76rem; }
+            .disc-choices.has-promo .disc-choice[data-mode="NONE"] .lbl-full { display:none; }
+            .disc-choices.has-promo .disc-choice[data-mode="NONE"] .lbl-short { display:inline; }
             .pay-tab { padding: 7px 3px; font-size: 0.75rem; }
             .totals-row { font-size: 0.8rem; margin-bottom: 4px; }
             .totals-row.grand { font-size: 1.15rem; margin: 4px 0 8px; }
@@ -1792,12 +1808,17 @@
                     </div>
                     <div class="disc-slot">
                         <div class="disc-choices" id="discChoices" role="group">
-                            <button type="button" class="disc-choice active" data-mode="NONE" aria-pressed="true" onclick="setBasketDiscMode('NONE')"><span data-i18n="cart.no_basket_disc">No discount</span></button>
-                            <button type="button" class="disc-choice" data-mode="P5" aria-pressed="false" onclick="setBasketDiscMode('P5')"><span data-i18n="cart.disc_5">5% off</span></button>
-                            <button type="button" class="disc-choice" data-mode="P10" aria-pressed="false" onclick="setBasketDiscMode('P10')"><span data-i18n="cart.disc_10">10% off</span></button>
+                            <button type="button" class="disc-choice active" data-mode="NONE" aria-pressed="true" onclick="setBasketDiscMode('NONE')"><span class="lbl-full" data-i18n="cart.no_basket_disc">No discount</span><span class="lbl-short" aria-hidden="true" data-i18n="cart.no_disc_short">None</span></button>
+                            <button type="button" class="disc-choice" data-mode="P5" aria-pressed="false" onclick="setBasketDiscMode('P5')"><span class="lbl-full" data-i18n="cart.disc_5">5% off</span><span class="lbl-short" aria-hidden="true">5%</span></button>
+                            <button type="button" class="disc-choice" data-mode="P10" aria-pressed="false" onclick="setBasketDiscMode('P10')"><span class="lbl-full" data-i18n="cart.disc_10">10% off</span><span class="lbl-short" aria-hidden="true">10%</span></button>
+                            <button type="button" class="disc-choice" data-mode="P15" aria-pressed="false" hidden onclick="setBasketDiscMode('P15')"><span class="lbl-full" data-i18n="cart.disc_15">15% off</span><span class="lbl-short" aria-hidden="true">15%</span></button>
                         </div>
                         <div class="special-disc-row" id="specialDiscRow">
-                            <input type="text" inputmode="decimal" id="basketDiscValue" placeholder="0,00" autocomplete="off" oninput="updateCartTotals()" onkeydown="if(event.key==='Escape'){toggleSpecialDiscount(false);}">
+                            <input type="text" inputmode="decimal" id="basketDiscValue" placeholder="0" autocomplete="off" oninput="updateCartTotals()" onkeydown="if(event.key==='Escape'){toggleSpecialDiscount(false);}">
+                            <div class="disc-unit" id="discUnit" role="group">
+                                <button type="button" class="disc-unit-btn active" data-unit="PCT" aria-pressed="true" onmousedown="event.preventDefault()" onclick="setDiscUnit('PCT')">%</button>
+                                <button type="button" class="disc-unit-btn" data-unit="EUR" aria-pressed="false" onmousedown="event.preventDefault()" onclick="setDiscUnit('EUR')">€</button>
+                            </div>
                         </div>
                     </div>
                     <div class="special-disc-hint" id="specialDiscHint" style="display:none;"></div>
@@ -2628,8 +2649,10 @@
             'pos.title': 'Clothing Catalog', 'pos.viewing': 'Viewing:', 'pos.search_placeholder': 'Scan barcode or search style...',
             'pos.returns': 'Returns',
             'cart.title': 'Shopping Bag', 'cart.session': 'Current Session',
-            'cart.no_basket_disc': 'No discount', 'cart.disc_5': '5% off', 'cart.disc_10': '10% off',
-            'cart.disc_row': 'Discount', 'cart.disc_row_eur': 'Discount (€)', 'cart.pay_row': 'Payment', 'cart.special_disc': 'Special discount',
+            'cart.no_basket_disc': 'No discount', 'cart.disc_5': '5% off', 'cart.disc_10': '10% off', 'cart.disc_15': '15% off', 'cart.no_disc_short': 'None',
+            'cart.disc_row': 'Discount', 'cart.disc_row_pct': 'Discount (%)', 'cart.disc_row_eur': 'Discount (€)',
+            'cart.special_aria_pct': 'Discount in percent', 'cart.special_aria_eur': 'Discount in euros', 'cart.special_unit': 'Discount unit',
+            'cart.special_hint_pct': 'Rounded: −{eur} ({pct} %). To pay: {total}', 'cart.special_over_pct': 'Discount cannot exceed 100 %', 'cart.pay_row': 'Payment', 'cart.special_disc': 'Special discount',
             'cart.special_hint': '= {pct} % off. To pay: {total}', 'cart.special_pin': 'Over 25 % – admin PIN will be needed', 'cart.special_over': 'Discount cannot exceed the total',
             'cart.cash': 'Cash', 'cart.card': 'Card', 'cart.split': 'Split', 'cart.gift_card': 'Gift Card',
             'cart.cash_tendered': 'Cash tendered (€)', 'cart.cash_implausible': 'Check the cash amount','cart.subtotal': 'Subtotal', 'cart.discount': 'Discount',
@@ -3130,8 +3153,10 @@
             'pos.title': 'Prekių katalogas', 'pos.viewing': 'Peržiūrima:', 'pos.search_placeholder': 'Nuskaitykite brūkšninį kodą arba ieškokite modelio...',
             'pos.returns': 'Grąžinimai',
             'cart.title': 'Krepšelis', 'cart.session': 'Dabartinė sesija',
-            'cart.no_basket_disc': 'Be nuolaidos', 'cart.disc_5': '5% nuolaida', 'cart.disc_10': '10% nuolaida',
-            'cart.disc_row': 'Nuolaida', 'cart.disc_row_eur': 'Nuolaida (€)', 'cart.pay_row': 'Apmokėjimas', 'cart.special_disc': 'Speciali nuolaida',
+            'cart.no_basket_disc': 'Be nuolaidos', 'cart.disc_5': '5% nuolaida', 'cart.disc_10': '10% nuolaida', 'cart.disc_15': '15% nuolaida', 'cart.no_disc_short': 'Nėra',
+            'cart.disc_row': 'Nuolaida', 'cart.disc_row_pct': 'Nuolaida (%)', 'cart.disc_row_eur': 'Nuolaida (€)',
+            'cart.special_aria_pct': 'Nuolaida procentais', 'cart.special_aria_eur': 'Nuolaida eurais', 'cart.special_unit': 'Nuolaidos vienetas',
+            'cart.special_hint_pct': 'Suapvalinta: −{eur} ({pct} %). Mokėtina: {total}', 'cart.special_over_pct': 'Nuolaida negali viršyti 100 %', 'cart.pay_row': 'Apmokėjimas', 'cart.special_disc': 'Speciali nuolaida',
             'cart.special_hint': '= {pct} % nuolaida. Mokėtina: {total}', 'cart.special_pin': 'Virš 25 % – reikės administratoriaus PIN', 'cart.special_over': 'Nuolaida negali viršyti sumos',
             'cart.cash': 'Grynieji', 'cart.card': 'Kortelė', 'cart.split': 'Mišrus', 'cart.gift_card': 'Dovanų kortelė',
             'cart.cash_tendered': 'Gauta grynaisiais (€)', 'cart.cash_implausible': 'Patikrinkite sumą','cart.subtotal': 'Tarpinė suma', 'cart.discount': 'Nuolaida',
@@ -3794,8 +3819,14 @@
     // The server (rpc_process_pos_sale) re-verifies; this is the till-side gate.
     const CASHIER_DISCOUNT_CAP = 25;
     // Basket discount: 3 fixed choices + a rarely used special € amount.
-    // 'NONE' | 'P5' | 'P10' | 'SPECIAL'. Reset on startNewSale().
+    // 'NONE' | 'P5' | 'P10' | 'P15' (seasonal) | 'SPECIAL'. Reset on startNewSale().
     let basketDiscMode = 'NONE';
+    // Unit of the special discount field: 'PCT' (default, rounded up to whole
+    // euros payable) or 'EUR' (exact amount). Back to 'PCT' whenever special
+    // mode is entered or left.
+    let basketDiscUnit = 'PCT';
+    // Last calendar day (Europe/Vilnius) the seasonal 15% button is offered.
+    const PROMO_15_LAST_DAY = '2026-12-24';
     let discountOverridePin = null;
     let paymentMethod = 'CASH';
     let pickupMethod = 'CARD';
@@ -6079,17 +6110,82 @@
         const v = parseFloat((document.getElementById('basketDiscValue').value || '').replace(',', '.'));
         return isNaN(v) || v < 0 ? 0 : v;
     }
+    // Special discount in €: % mode rounds the payable up to whole euros (so the
+    // effective % never exceeds the typed one), € mode is the exact amount.
+    function specialDiscountEur(subtotal) {
+        const v = specialDiscountValue();
+        if (basketDiscUnit === 'PCT') return presetDiscountAmount(subtotal, Math.min(v, 100));
+        return round2(Math.min(v, subtotal));
+    }
+    // Message key when the typed special discount is over its limit, else null.
+    function specialOverKey() {
+        if (basketDiscMode !== 'SPECIAL') return null;
+        const v = specialDiscountValue();
+        if (basketDiscUnit === 'PCT') return v > 100 ? 'cart.special_over_pct' : null;
+        return v > cartDiscountable() + 0.001 ? 'cart.special_over' : null;
+    }
     function basketDiscountAmount() {
         const subtotal = cartDiscountable();
         if (basketDiscMode === 'P5') return presetDiscountAmount(subtotal, 5);
         if (basketDiscMode === 'P10') return presetDiscountAmount(subtotal, 10);
-        if (basketDiscMode === 'SPECIAL') return round2(Math.min(specialDiscountValue(), subtotal));
+        if (basketDiscMode === 'P15') return presetDiscountAmount(subtotal, 15);
+        if (basketDiscMode === 'SPECIAL') return specialDiscountEur(subtotal);
         return 0;
     }
+    // Today's date in Vilnius (YYYY-MM-DD), whatever the PC's timezone is.
+    function vilniusDate(now) {
+        return (now || new Date()).toLocaleDateString('sv-SE', { timeZone: 'Europe/Vilnius' });
+    }
+    function isPromo15Open(now) { return vilniusDate(now) <= PROMO_15_LAST_DAY; }
+    // Shows the 15% button while the promo is open, or while it is the selected
+    // mode (a sale left open across midnight keeps the price it was quoted).
+    // Without it the row is exactly the 3 standard buttons.
+    function syncDiscPromo() {
+        const show = isPromo15Open() || basketDiscMode === 'P15';
+        const btn = document.querySelector('#discChoices .disc-choice[data-mode="P15"]');
+        if (btn) btn.hidden = !show;
+        document.getElementById('discChoices').classList.toggle('has-promo', show);
+    }
+    // Labels that depend on language + mode + unit. Re-run on every totals
+    // refresh so they survive a language switch (applyStaticTranslations resets
+    // the data-i18n row label).
+    function syncDiscLabels() {
+        const special = basketDiscMode === 'SPECIAL', pct = basketDiscUnit === 'PCT';
+        document.getElementById('discRowLabel').textContent = t(!special ? 'cart.disc_row' : pct ? 'cart.disc_row_pct' : 'cart.disc_row_eur');
+        const input = document.getElementById('basketDiscValue');
+        input.placeholder = pct ? '0' : '0,00';
+        input.setAttribute('aria-label', t(pct ? 'cart.special_aria_pct' : 'cart.special_aria_eur'));
+        document.getElementById('discUnit').setAttribute('aria-label', t('cart.special_unit'));
+        document.querySelectorAll('#discUnit .disc-unit-btn').forEach(b => {
+            const on = b.dataset.unit === basketDiscUnit;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        // Short-label buttons hide their visible text, so give each its full name.
+        document.querySelectorAll('#discChoices .disc-choice').forEach(b => {
+            const full = b.querySelector('.lbl-full');
+            if (full) b.setAttribute('aria-label', t(full.getAttribute('data-i18n')));
+        });
+    }
+    function setDiscUnit(unit) {
+        if (basketDiscMode !== 'SPECIAL') return;
+        const el = document.getElementById('basketDiscValue');
+        if (unit !== basketDiscUnit) {
+            basketDiscUnit = unit;
+            el.value = '';
+            discountOverridePin = null; // a PIN approved for the old amount doesn't carry over
+            updateCartTotals();
+        }
+        el.focus();
+    }
     function setBasketDiscMode(mode) {
-        const leavingSpecial = basketDiscMode === 'SPECIAL' && mode !== 'SPECIAL';
+        if (mode === 'P15' && basketDiscMode !== 'P15' && !isPromo15Open()) { syncDiscPromo(); return; }
+        const wasSpecial = basketDiscMode === 'SPECIAL';
+        const leavingSpecial = wasSpecial && mode !== 'SPECIAL';
         basketDiscMode = mode;
         const special = mode === 'SPECIAL';
+        if (special !== wasSpecial) basketDiscUnit = 'PCT';
+        syncDiscPromo();
         document.querySelectorAll('#discChoices .disc-choice').forEach(b => {
             const on = b.dataset.mode === mode;
             b.classList.toggle('active', on);
@@ -6098,7 +6194,6 @@
         document.getElementById('discChoices').style.display = special ? 'none' : 'grid';
         document.getElementById('specialDiscRow').style.display = special ? 'block' : 'none';
         document.getElementById('specialDiscToggle').checked = special;
-        document.getElementById('discRowLabel').innerText = t(special ? 'cart.disc_row_eur' : 'cart.disc_row');
         if (!special) document.getElementById('basketDiscValue').value = '';
         if (leavingSpecial) discountOverridePin = null; // unticking drops the PIN approval
         // Totals only — rebuilding the cart rows (photos) on every tap made
@@ -6118,16 +6213,19 @@
         el.className = 'special-disc-hint';
         el.style.display = 'block';
         if (!val || sub <= 0) { el.textContent = ''; return; }
-        if (val > sub + 0.001) { el.classList.add('err'); el.textContent = t('cart.special_over'); return; }
-        const pct = val / sub * 100;
+        const overKey = specialOverKey();
+        if (overKey) { el.classList.add('err'); el.textContent = t(overKey); return; }
+        const eur = basketDiscountAmount();
+        const pct = eur / sub * 100; // effective % (what the PIN cap and the server see)
         if (pct > CASHIER_DISCOUNT_CAP + 0.001 && !isManagerOrAdmin() && !discountOverridePin) {
             el.classList.add('warn');
             el.innerHTML = '<i class="fas fa-lock"></i> ' + escapeHtml(t('cart.special_pin'));
             return;
         }
-        el.textContent = t('cart.special_hint')
+        el.textContent = t(basketDiscUnit === 'PCT' ? 'cart.special_hint_pct' : 'cart.special_hint')
+            .replace('{eur}', money(eur))
             .replace('{pct}', pct.toFixed(1).replace('.', ','))
-            .replace('{total}', money(round2(cartSubtotal() - val)));
+            .replace('{total}', money(round2(cartSubtotal() - eur)));
     }
 
     /* ---- Discount cap (CLAUDE.md §11) -------------------------------------
@@ -6149,8 +6247,12 @@
         cart.forEach(i => { if ((i.linePct || 0) > CASHIER_DISCOUNT_CAP) i.linePct = CASHIER_DISCOUNT_CAP; });
         const el = document.getElementById('basketDiscValue');
         if (basketDiscMode === 'SPECIAL') {
-            const capEur = Math.floor(cartDiscountable() * CASHIER_DISCOUNT_CAP) / 100;
-            if (specialDiscountValue() > capEur) el.value = capEur.toFixed(2).replace('.', ',');
+            if (basketDiscUnit === 'PCT') {
+                if (specialDiscountValue() > CASHIER_DISCOUNT_CAP) el.value = String(CASHIER_DISCOUNT_CAP);
+            } else {
+                const capEur = Math.floor(cartDiscountable() * CASHIER_DISCOUNT_CAP) / 100;
+                if (specialDiscountValue() > capEur) el.value = capEur.toFixed(2).replace('.', ',');
+            }
         }
         updateCartUI();
     }
@@ -6473,6 +6575,7 @@
         document.getElementById('discountRow').style.display = discAmt > 0 ? 'flex' : 'none';
         document.getElementById('discountDisplay').innerText = '-' + money(discAmt);
         document.getElementById('totalDisplay').innerText = money(total);
+        syncDiscLabels();
         updateSpecialDiscHint();
         document.getElementById('saleNoDiscHint').style.display = basketDiscMode !== 'NONE' && cart.some(i => i.isClearance) ? 'block' : 'none';
 
@@ -6604,8 +6707,9 @@
         // Discount cap (CLAUDE.md §11): over 25% needs an admin/manager PIN.
         // Prompt for it before doing anything else; abort the sale if declined
         // (the server rejects it too, but this keeps the flow clean).
-        if (basketDiscMode === 'SPECIAL' && specialDiscountValue() > cartDiscountable() + 0.001) {
-            toast(t('cart.special_over'), 'warn');
+        const specialOver = specialOverKey();
+        if (specialOver) {
+            toast(t(specialOver), 'warn');
             document.getElementById('basketDiscValue').focus();
             return;
         }
@@ -6718,6 +6822,7 @@
     const IDLE_DISCOUNT_RESET_MS = 3 * 60 * 1000;
     let idleDiscountSince = null;
     setInterval(() => {
+        syncDiscPromo(); // also hides the seasonal 15% button after its last day
         if (cart.length === 0 && basketDiscMode !== 'NONE') {
             if (idleDiscountSince === null) idleDiscountSince = Date.now();
             else if (Date.now() - idleDiscountSince >= IDLE_DISCOUNT_RESET_MS) {
@@ -6729,6 +6834,8 @@
             idleDiscountSince = null;
         }
     }, 10000);
+    syncDiscPromo();
+    syncDiscLabels();
 
     function startNewSale() {
         cart = [];
