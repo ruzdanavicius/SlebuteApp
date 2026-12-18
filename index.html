@@ -16881,12 +16881,26 @@ ${qrBlock}${field(skuT.g, qrColX, skuT.y)}${field(colourT.g, qrColX, colourT.y)}
     /* Sends raw ZPL to the printer via Zebra Browser Print. Requires
        BrowserPrint.js (from the Zebra Browser Print install) to be loaded —
        see the <script> tag near the top of this file. */
-    function printZplLabel(zpl) {
+    /* If BrowserPrint.js didn't load with the page (network not up yet after
+       a restart, a stale cached copy, antivirus), try once more now with a
+       fresh, uncached request before giving up. */
+    function ensureBrowserPrint() {
+        if (typeof BrowserPrint !== 'undefined') return Promise.resolve();
         return new Promise((resolve, reject) => {
-            if (typeof BrowserPrint === 'undefined') {
-                reject(new Error('Zebra Browser Print is not installed, or BrowserPrint.js is missing next to this HTML file.'));
-                return;
-            }
+            let url = 'BrowserPrint.js';
+            try { url = new URL(url, location.href).href; } catch (e) { /* keep relative */ }
+            const s = document.createElement('script');
+            s.src = url + '?r=' + Date.now();
+            s.onload = () => typeof BrowserPrint !== 'undefined' ? resolve()
+                : reject(new Error('BrowserPrint.js loaded but did not start (blocked or damaged?): ' + url));
+            s.onerror = () => reject(new Error('Could not download BrowserPrint.js (no internet, or blocked by antivirus/ad blocker): ' + url));
+            document.head.appendChild(s);
+        });
+    }
+
+    async function printZplLabel(zpl) {
+        await ensureBrowserPrint();
+        return new Promise((resolve, reject) => {
             BrowserPrint.getDefaultDevice('printer', function (device) {
                 if (!device) { reject(new Error('No default Zebra printer set in Browser Print.')); return; }
                 device.send(zpl, function () { resolve(); }, function (err) { reject(new Error(String(err))); });
