@@ -14813,9 +14813,10 @@
         // `products` data the Add Stock screen reads — no extra per-row queries.
         const variantById = new Map();
         const productById = new Map();
+        const productByVariantId = new Map(); // for the returns table's code column
         for (const p of products) {
             productById.set(p.id, p);
-            for (const v of p.variants) variantById.set(v.id, v);
+            for (const v of p.variants) { variantById.set(v.id, v); productByVariantId.set(v.id, p); }
         }
 
         if (!summary && lines.length === 0) {
@@ -14893,11 +14894,12 @@
                 ${returns.length === 0 ? `<p class="muted" style="font-size:0.85rem;">${t('ds.no_returns_today')}</p>` : `
                 <div class="sale-line-table-wrap">
                 <table class="sale-line-table">
-                    <thead><tr><th>${t('ds.col_time')}</th><th>${t('ds.col_item')}</th><th>${t('ds.col_color')}</th><th>${t('ds.col_size')}</th><th>${t('ds.col_qty')}</th><th>${t('ds.col_reason')}</th><th>${t('ds.col_processed_by')}</th></tr></thead>
+                    <thead><tr><th>${t('ds.col_time')}</th><th>${t('ds.col_barcode')}</th><th>${t('ds.col_item')}</th><th>${t('ds.col_color')}</th><th>${t('ds.col_size')}</th><th>${t('ds.col_qty')}</th><th>${t('ds.col_reason')}</th><th>${t('ds.col_processed_by')}</th></tr></thead>
                     <tbody>
                         ${returns.map(r => `
                             <tr>
                                 <td>${new Date(r.created_at).toLocaleTimeString(currentLocale(), {hour:'2-digit',minute:'2-digit'})}</td>
+                                <td class="muted">${escapeHtml(productByVariantId.get(r.variant_id)?.base_barcode || '—')}</td>
                                 <td>${escapeHtml(r.product_name)}</td>
                                 <td>${escapeHtml(r.color_name)}</td>
                                 <td>${escapeHtml(r.size)}</td>
