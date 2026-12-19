@@ -3118,7 +3118,7 @@
             'inv.incoming_badge_title': 'Queued as incoming, not yet received at this store', 'inv.incoming_badge_suffix': 'incoming',
             'inv.qty_received_title': 'Quantity received', 'inv.add_received_title': 'Add received stock',
             'inv.full_adjustment_title': 'Full adjustment (correction/damage/etc.)',
-            'inv.stock_plus_title': 'Add 1 (saved with Save Style)', 'inv.stock_minus_title': 'Remove 1 (takes back a staged unit, or opens a correction)',
+            'inv.stock_plus_title': 'Add 1 (saved with Save Style)', 'inv.stock_minus_title': 'Remove 1 (takes back a staged unit, then an incoming one not yet sent out, otherwise opens a correction)', 'toast.incoming_removed': '1 removed from incoming goods.',
             'toast.nothing_to_remove': 'There is no stock to remove here.',
             'inv.unsaved_suffix': 'unsaved', 'toast.staged_leave_failed': 'its staged stock was NOT saved — it is still shown as (+N) there; open the style and press Save Style.',
             'inv.uploading_prefix': 'Uploading', 'inv.uploaded_prefix': 'Uploaded',
@@ -3636,7 +3636,7 @@
             'inv.incoming_badge_title': 'Įtraukta kaip atvykstanti prekė, dar negauta šioje parduotuvėje', 'inv.incoming_badge_suffix': 'atvyksta',
             'inv.qty_received_title': 'Gautas kiekis', 'inv.add_received_title': 'Pridėti gautą kiekį',
             'inv.full_adjustment_title': 'Pilnas koregavimas (pataisymas/žala ir kt.)',
-            'inv.stock_plus_title': 'Pridėti 1 (išsaugoma su „Išsaugoti modelį“)', 'inv.stock_minus_title': 'Pašalinti 1 (atšaukia paruoštą vienetą arba atidaro koregavimą)',
+            'inv.stock_plus_title': 'Pridėti 1 (išsaugoma su „Išsaugoti modelį“)', 'inv.stock_minus_title': 'Pašalinti 1 (atšaukia paruoštą vienetą, tada dar neišsiųstą atvykstantį, kitaip atidaro koregavimą)', 'toast.incoming_removed': '1 vnt. pašalintas iš atvykstančių prekių.',
             'toast.nothing_to_remove': 'Čia nėra ką šalinti.',
             'inv.unsaved_suffix': 'neišsaugota', 'toast.staged_leave_failed': 'paruošti kiekiai NEBUVO išsaugoti — jie vis dar rodomi kaip (+N); atidarykite modelį ir spauskite „Išsaugoti“.',
             'inv.uploading_prefix': 'Įkeliama', 'inv.uploaded_prefix': 'Įkelta',
@@ -7463,6 +7463,9 @@
             bucket[key] = staged + 1;
         } else if (staged > 0) {
             if (staged === 1) delete bucket[key]; else bucket[key] = staged - 1;
+        } else if (STAGED_PLUS_GOES_TO === 'incoming' && (INCOMING_SUMMARY[key] || 0) > 0) {
+            removeIncomingUnit(variantId, storeId, cell);
+            return;
         } else {
             const shown = parseInt(cell.querySelector('.sre-qty').textContent) || 0;
             if (shown <= 0) { toast(t('toast.nothing_to_remove'), 'warn'); return; }
@@ -7473,6 +7476,35 @@
         if (Object.keys(bucket).length) pendingStock[editingProductId] = bucket; else delete pendingStock[editingProductId];
         paintPendingBadge(cell, bucket[key] || 0);
         refreshSaveButton();
+    }
+
+    // − on a size whose + was already saved as incoming (shown "+N atvyksta"):
+    // takes one unit back out of the not-yet-shipped Atvykstančios prekės
+    // delivery (rpc_remove_incoming_stock). In count mode + goes straight to the
+    // shop, so − keeps going to the shop correction there instead. No confirm():
+    // a + puts the unit straight back.
+    const incomingRemoveBusy = new Set();
+    async function removeIncomingUnit(variantId, storeId, cell) {
+        const key = `${variantId}:${storeId}`;
+        if (incomingRemoveBusy.has(key)) return;
+        incomingRemoveBusy.add(key);
+        try {
+            const { error } = await sb.rpc('rpc_remove_incoming_stock', {
+                p_variant_id: variantId, p_target_location_id: storeId,
+                p_quantity: 1, p_notes: 'Sumažinta Prekių valdyme (−)'
+            });
+            if (error) { toast(error.message, 'error'); return; }
+            dropPendingLabel(variantId);
+            await loadIncomingSummary();
+            const left = INCOMING_SUMMARY[key] || 0;
+            let badge = cell.querySelector('.sre-incoming-badge');
+            if (left > 0 && badge) badge.textContent = `+${left} ${t('inv.incoming_badge_suffix')}`;
+            else if (badge) badge.remove();
+            const ctx = findVariantContext(variantId);
+            toast(`${ctx ? ctx.sku : '#' + variantId}: ${t('toast.incoming_removed')}`, 'success');
+        } finally {
+            incomingRemoveBusy.delete(key);
+        }
     }
 
     // Re-reads one size's counts from the freshly loaded catalog and repaints them
@@ -16920,6 +16952,20 @@ ${qrBlock}${field(skuT.g, qrColX, skuT.y)}${field(colourT.g, qrColX, colourT.y)}
     function addToPendingLabels(items) {
         if (!items || items.length === 0) return;
         pendingLabelQueue.push(...items);
+        updatePendingLabelBadge();
+    }
+
+    // A unit taken back (− on incoming) takes one copy off its queued label too,
+    // newest entry first, so the Print Labels pile matches what is coming.
+    function dropPendingLabel(variantId) {
+        const ctx = findVariantContext(variantId);
+        if (!ctx) return;
+        for (let i = pendingLabelQueue.length - 1; i >= 0; i--) {
+            const it = pendingLabelQueue[i];
+            if (it.sku !== ctx.sku) continue;
+            if ((it.copies || 1) > 1) it.copies -= 1; else pendingLabelQueue.splice(i, 1);
+            break;
+        }
         updatePendingLabelBadge();
     }
 
