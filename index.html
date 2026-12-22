@@ -1863,10 +1863,10 @@
                     </div>
                     <div class="disc-slot">
                         <div class="disc-choices" id="discChoices" role="group">
-                            <button type="button" class="disc-choice active" data-mode="NONE" aria-pressed="true" onclick="setBasketDiscMode('NONE')"><span class="lbl-full" data-i18n="cart.no_basket_disc">No discount</span><span class="lbl-short" aria-hidden="true" data-i18n="cart.no_disc_short">None</span></button>
-                            <button type="button" class="disc-choice" data-mode="P5" aria-pressed="false" onclick="setBasketDiscMode('P5')"><span class="lbl-full" data-i18n="cart.disc_5">5% off</span><span class="lbl-short" aria-hidden="true">5%</span></button>
-                            <button type="button" class="disc-choice" data-mode="P10" aria-pressed="false" onclick="setBasketDiscMode('P10')"><span class="lbl-full" data-i18n="cart.disc_10">10% off</span><span class="lbl-short" aria-hidden="true">10%</span></button>
-                            <button type="button" class="disc-choice" data-mode="P15" aria-pressed="false" hidden onclick="setBasketDiscMode('P15')"><span class="lbl-full" data-i18n="cart.disc_15">15% off</span><span class="lbl-short" aria-hidden="true">15%</span></button>
+                            <button type="button" class="disc-choice active" data-mode="NONE" aria-pressed="true" onclick="pickBasketDisc('NONE')"><span class="lbl-full" data-i18n="cart.no_basket_disc">No discount</span><span class="lbl-short" aria-hidden="true" data-i18n="cart.no_disc_short">None</span></button>
+                            <button type="button" class="disc-choice" data-mode="P5" aria-pressed="false" onclick="pickBasketDisc('P5')"><span class="lbl-full" data-i18n="cart.disc_5">5% off</span><span class="lbl-short" aria-hidden="true">5%</span></button>
+                            <button type="button" class="disc-choice" data-mode="P10" aria-pressed="false" onclick="pickBasketDisc('P10')"><span class="lbl-full" data-i18n="cart.disc_10">10% off</span><span class="lbl-short" aria-hidden="true">10%</span></button>
+                            <button type="button" class="disc-choice" data-mode="P15" aria-pressed="false" hidden onclick="pickBasketDisc('P15')"><span class="lbl-full" data-i18n="cart.disc_15">15% off</span><span class="lbl-short" aria-hidden="true">15%</span></button>
                         </div>
                         <div class="special-disc-row" id="specialDiscRow">
                             <input type="text" inputmode="decimal" id="basketDiscValue" placeholder="0" autocomplete="off" oninput="updateCartTotals()" onkeydown="if(event.key==='Escape'){toggleSpecialDiscount(false);}">
@@ -4670,7 +4670,10 @@
     // fields. A scan typed into any of them is caught and rolled back (see
     // the char-buffering below and the Enter handler's isScan branch).
     const SCAN_SAFE_AMOUNT_IDS = ['cashTenderedInput', 'basketDiscValue', 'splitCashInput', 'splitCardInput'];
-    function isScanSafeAmountField(el) { return !!(el && SCAN_SAFE_AMOUNT_IDS.includes(el.id)); }
+    // The per-item discount box in the basket: same protection, but it has no
+    // id and is redrawn with the basket, so it is matched by its place.
+    function isLineDiscField(el) { return !!(el && el.matches && el.matches('#cartItems .line-disc input')); }
+    function isScanSafeAmountField(el) { return !!(el && (SCAN_SAFE_AMOUNT_IDS.includes(el.id) || isLineDiscField(el))); }
 
     // Values of ALL the fields above from just before the CURRENT scan burst
     // started — restored if the burst turns out to be a hardware scan, so a
@@ -4682,10 +4685,23 @@
     function snapshotAmountFields() {
         const snap = {};
         SCAN_SAFE_AMOUNT_IDS.forEach(id => { const el = document.getElementById(id); if (el) snap[id] = el.value; });
-        return snap;
+        const line = document.activeElement;
+        return { fields: snap, line: isLineDiscField(line) ? { el: line, value: line.value } : null };
     }
     function restoreAmountFields(snap) {
-        Object.keys(snap).forEach(id => { const el = document.getElementById(id); if (el) el.value = snap[id]; });
+        Object.keys(snap.fields).forEach(id => { const el = document.getElementById(id); if (el) el.value = snap.fields[id]; });
+        if (snap.line && snap.line.el.isConnected) {
+            // Put the typed % back and apply it now: a value set from code
+            // fires no change event. The PIN prompt for a discount over the
+            // cap waits for Pay (runCheckout), so it can't open mid-scan.
+            const { el, value } = snap.line;
+            const vid = Number(el.dataset.vid);
+            el.onchange = null;
+            el.value = value;
+            applyLineDiscount(vid, value);
+            updateCartUI();
+            return;
+        }
         updateCartTotals();
     }
 
@@ -4746,9 +4762,18 @@
     // cashier is in one of them still goes to the sale: normally it's moved
     // to the barcode field after 3 keys (moveScanToBarcodeField()), and the
     // Enter roll-back below catches what that misses.
+    // On the POS screen with no window open, a focused button or checkbox
+    // doesn't count either: nothing can be typed into it, and the scan's
+    // Enter must never press it.
     function scanCouldOwnFocus() {
         const el = document.activeElement;
-        return el === barcodeInput || isScanSafeAmountField(el) || !el || el === document.body;
+        return el === barcodeInput || isScanSafeAmountField(el) || !el || el === document.body || isIdlePosControl(el);
+    }
+    function isIdlePosControl(el) {
+        return document.getElementById('view-pos').classList.contains('active')
+            && !document.querySelector('.modal-overlay.active')
+            && !el.isContentEditable
+            && !el.matches('input:not([type="checkbox"]):not([type="radio"]):not([type="button"]), textarea, select');
     }
 
     function setupScanner() {
@@ -4768,8 +4793,9 @@
             // set when the event is created, so a busy screen can't stretch it.
             const t = (e.timeStamp > 0) ? e.timeStamp : performance.now();
             // Scanners set to end a code with Tab instead of Enter: in the
-            // barcode field, a Tab right after a scan burst finishes the scan.
-            if (e.code === 'Tab' && document.activeElement === barcodeInput && looksLikeHardwareScan()) {
+            // barcode field (or on a button), a Tab right after a scan burst
+            // finishes the scan.
+            if (e.code === 'Tab' && scanCouldOwnFocus() && !isScanSafeAmountField(document.activeElement) && looksLikeHardwareScan()) {
                 e.preventDefault();
                 const code = scanBuffer;
                 resetScanBuffer();
@@ -6176,11 +6202,15 @@
         refreshPosStockDisplay(item.productId);
     }
 
-    function setLineDiscount(vid, val) {
+    function applyLineDiscount(vid, val) {
         const item = cart.find(c => c.variantId === vid);
-        if (!item || item.isClearance) return; // sale items get no extra discount
+        if (!item || item.isClearance) return false; // sale items get no extra discount
         let pct = parseFloat(val); if (isNaN(pct) || pct < 0) pct = 0; if (pct > 100) pct = 100;
         item.linePct = pct;
+        return true;
+    }
+    function setLineDiscount(vid, val) {
+        if (!applyLineDiscount(vid, val)) return;
         updateCartUI();
         enforceDiscountCap();
     }
@@ -6295,9 +6325,17 @@
         updateCartTotals();
         enforceDiscountCap();
     }
+    // A tap on a discount button: the cursor goes straight back to where a sale
+    // carries on (cash tendered / barcode field), so the next scan — a bag
+    // added after telling the total — isn't lost on the button (2026-12-22).
+    function pickBasketDisc(mode) {
+        setBasketDiscMode(mode);
+        focusPosEntryPoint();
+    }
     function toggleSpecialDiscount(on) {
         setBasketDiscMode(on ? 'SPECIAL' : 'NONE');
         if (on) setTimeout(() => document.getElementById('basketDiscValue').focus(), 30);
+        else focusPosEntryPoint();
     }
     // Live hint under the special € input: resulting %, payable, PIN warning.
     function updateSpecialDiscHint() {
@@ -6646,7 +6684,7 @@
                             <span style="min-width:16px; text-align:center; font-size:0.85rem;">${i.qty}</span>
                             <button class="qty-btn" onclick="changeQty(${i.variantId}, 1)">+</button>
                         </div>
-                        ${!remote && !i.isClearance ? `<div class="line-disc">${t('cart.disc_label')} <input type="number" min="0" max="100" value="${i.linePct}" onchange="setLineDiscount(${i.variantId}, this.value)">%</div>` : ''}
+                        ${!remote && !i.isClearance ? `<div class="line-disc">${t('cart.disc_label')} <input type="number" min="0" max="100" data-vid="${i.variantId}" value="${i.linePct}" onchange="setLineDiscount(${i.variantId}, this.value)">%</div>` : ''}
                     </div>
                 </div>`;
             }).join('');
@@ -6897,7 +6935,7 @@
             // The RPC doesn't echo the payment back; the receipt shows what was sent.
             showReceipt(Object.assign({ payment_method: saveMethod, cash_tendered: cashTendered }, data), cart.slice());
             cart = [];
-            discountOverridePin = null;
+            clearSaleInputs();
             await loadInventory();
             updateCartUI();
         } catch (err) {
@@ -6908,34 +6946,43 @@
         }
     }
 
-    // A 5% / 10% / special discount left selected on an EMPTY basket goes
-    // back to "Be nuolaidos" after 3 minutes, so the next customer isn't
-    // discounted by mistake (2026-12-16: someone pressed a discount and left
-    // it on; later sales went through discounted). A basket with items is
-    // never touched.
-    const IDLE_DISCOUNT_RESET_MS = 3 * 60 * 1000;
-    let idleDiscountSince = null;
-    setInterval(() => {
-        syncDiscPromo(); // also hides the seasonal 15% button after its last day
-        if (cart.length === 0 && basketDiscMode !== 'NONE') {
-            if (idleDiscountSince === null) idleDiscountSince = Date.now();
-            else if (Date.now() - idleDiscountSince >= IDLE_DISCOUNT_RESET_MS) {
-                idleDiscountSince = null;
-                discountOverridePin = null;
-                setBasketDiscMode('NONE');
-            }
-        } else {
-            idleDiscountSince = null;
-        }
-    }, 10000);
+    // A discount left selected on an EMPTY basket goes back to "Be nuolaidos"
+    // after 20 seconds, so the next customer isn't discounted by mistake
+    // (2026-12-16; was 3 minutes until 2026-12-22 — a busy till is never empty
+    // that long). Changing the discount, or typing it, restarts the 20 seconds.
+    // A basket with items is never touched.
+    const IDLE_DISCOUNT_RESET_MS = 20 * 1000;
+    let idleDiscountSince = null, idleDiscountKey = null;
+    function checkIdleDiscount() {
+        if (cart.length > 0 || basketDiscMode === 'NONE') { idleDiscountSince = idleDiscountKey = null; return; }
+        const field = document.getElementById('basketDiscValue');
+        const key = basketDiscMode + basketDiscUnit + field.value;
+        if (key !== idleDiscountKey) { idleDiscountKey = key; idleDiscountSince = Date.now(); return; }
+        if (Date.now() - idleDiscountSince < IDLE_DISCOUNT_RESET_MS) return;
+        idleDiscountSince = idleDiscountKey = null;
+        discountOverridePin = null;
+        const wasInField = document.activeElement === field;
+        setBasketDiscMode('NONE');
+        if (wasInField) focusPosEntryPoint(); // the field just disappeared
+    }
+    setInterval(checkIdleDiscount, 1000);
+    setInterval(syncDiscPromo, 10000); // hides the seasonal 15% button after its last day
     syncDiscPromo();
     syncDiscLabels();
 
-    function startNewSale() {
-        cart = [];
-        discountOverridePin = null; // approval doesn't carry to the next sale
+    // Discount, its PIN approval and the cash amount belong to one sale. Cleared
+    // as soon as a sale is done, not only by the receipt's Close button: with
+    // the receipt closed by ✕, or the next item scanned while it was still
+    // open, the next customer got the last one's discount (2026-12-22).
+    function clearSaleInputs() {
+        discountOverridePin = null;
         document.getElementById('cashTenderedInput').value = '';
         setBasketDiscMode('NONE');
+    }
+
+    function startNewSale() {
+        cart = [];
+        clearSaleInputs();
         setPaymentMethod('CASH'); // also refocuses the barcode field, cart is empty at this point
         updateCartUI();
     }
@@ -7029,6 +7076,7 @@
 
         showOfflineReceipt(record);
         cart = [];
+        clearSaleInputs();
         updateCartUI();
         updateOfflineUI();
         toast(t('offline.queued_toast'), 'warn');
