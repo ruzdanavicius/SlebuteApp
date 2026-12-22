@@ -2986,7 +2986,8 @@
             'ds.col_size': 'Size', 'ds.col_qty': 'Qty', 'ds.col_price': 'Price', 'ds.col_discount': 'Discount',
             'ds.col_total': 'Total', 'ds.col_order': 'Order', 'ds.col_stock': 'Stock', 'ds.hover_sold': 'sold', 'ds.hover_pcs': 'pcs', 'ds.order_disc_tag': 'order disc.', 'ds.col_barcode': 'Barcode',
             'ds.returns_today': 'Returns Today', 'ds.no_returns_today': 'No returns processed this day.',
-            'ds.col_reason': 'Reason', 'ds.col_processed_by': 'Processed by',
+            'ds.col_reason': 'Reason', 'ds.col_refunded': 'Refunded', 'ds.col_refund_method': 'Cash / card', 'ds.no_discount': 'No discount',
+            'ds.col_processed_by': 'Processed by',
             'orderdetail.title_prefix': 'Order', 'orderdetail.not_found_prefix': 'Order not found:',
             'orderdetail.status_voided': 'VOIDED', 'orderdetail.status_refunded': 'REFUNDED', 'orderdetail.refund_action': 'Refund this order',
             'ds.basket_disc_title': 'Basket-level discount',
@@ -3512,7 +3513,8 @@
             'ds.col_size': 'Dydis', 'ds.col_qty': 'Kiekis', 'ds.col_price': 'Kaina', 'ds.col_discount': 'Nuolaida',
             'ds.col_total': 'Suma', 'ds.col_order': 'Užsakymas', 'ds.col_stock': 'Likutis', 'ds.hover_sold': 'parduota', 'ds.hover_pcs': 'vnt.', 'ds.order_disc_tag': 'krepš. nuolaida', 'ds.col_barcode': 'Kodas',
             'ds.returns_today': 'Šios dienos grąžinimai', 'ds.no_returns_today': 'Šią dieną grąžinimų neužfiksuota.',
-            'ds.col_reason': 'Priežastis', 'ds.col_processed_by': 'Apdorojo',
+            'ds.col_reason': 'Priežastis', 'ds.col_refunded': 'Grąžinta', 'ds.col_refund_method': 'Grynieji / kortelė', 'ds.no_discount': 'Be nuolaidos',
+            'ds.col_processed_by': 'Apdorojo',
             'orderdetail.title_prefix': 'Užsakymas', 'orderdetail.not_found_prefix': 'Užsakymas nerastas:',
             'orderdetail.status_voided': 'ANULIUOTA', 'orderdetail.status_refunded': 'GRĄŽINTA', 'orderdetail.refund_action': 'Grąžinti šį užsakymą',
             'ds.basket_disc_title': 'Krepšelio nuolaida',
@@ -14926,7 +14928,7 @@
         // store server-side regardless of what location_id is passed.
         // v_daily_sales was already correctly RLS-scoped (security_invoker),
         // so it's untouched. See migration: security_lockdown_anon_access.
-        const [{ data: summary, error: e1 }, { data: lines, error: e2 }, { data: returns, error: e3 }] = await Promise.all([
+        const [{ data: summary, error: e1 }, { data: lines, error: e2 }, { data: returns, error: e3 }, { data: refunds, error: e4 }] = await Promise.all([
             sb.from('v_daily_sales').select('*').eq('location_id', locId).eq('sale_date', dateStr).maybeSingle(),
             sb.rpc('rpc_get_sales_by_variant', { p_location_id: locId, p_date_from: dayStart, p_date_to: dayEnd })
                 .then(({ data, error }) => ({ data: error ? [] : (data || []).sort((a, b) => new Date(b.created_at) - new Date(a.created_at)), error })),
@@ -14934,10 +14936,51 @@
             // a return of last week's purchase shows up here today, unlike the
             // voided/refunded lines above (which stay pinned to the sale date).
             sb.rpc('rpc_get_returns_detail', { p_location_id: locId, p_date_from: dayStart, p_date_to: dayEnd })
-                .then(({ data, error }) => ({ data: error ? [] : (data || []), error }))
+                .then(({ data, error }) => ({ data: error ? [] : (data || []), error })),
+            // Money side of those returns (one row per refund, since 2026-12-04).
+            sb.from('order_refunds')
+                .select('created_at, refunded_amount, cash_refunded, card_refunded, orders(order_items(variant_id, unit_price, quantity, total_price))')
+                .eq('location_id', locId).gte('created_at', dayStart).lte('created_at', dayEnd)
         ]);
+        attachRefundMoney(returns || [], refunds || []);
         // ok=false → shown as before (empty lists) but never cached, so the next visit retries.
-        return { ok: !e1 && !e2 && !e3, summary: summary || null, lines: lines || [], returns: returns || [] };
+        return { ok: !e1 && !e2 && !e3 && !e4, summary: summary || null, lines: lines || [], returns: returns || [] };
+    }
+
+    // Adds r.money = { price, discount, refunded, cash, card } to each return row.
+    // rpc_refund_order writes the stock row and the order_refunds row in one
+    // transaction, so both carry the exact same created_at. Returns without a
+    // refund row (before 2026-12-04, plain scan-ins) get no money and show "—".
+    // A refund of several items is split by each line's paid value; the last
+    // line takes the remainder so the rows add up to what was handed back.
+    function attachRefundMoney(returns, refunds) {
+        for (const f of refunds) {
+            const rows = returns.filter(r => r.created_at === f.created_at);
+            const items = (f.orders && f.orders.order_items) || [];
+            const lines = rows.map(r => {
+                const oi = items.find(i => i.variant_id === r.variant_id);
+                return { r, oi, weight: oi ? Number(oi.total_price) / oi.quantity * r.quantity : 0 };
+            });
+            // Order not readable (sold in the other shop): amounts can't be split.
+            if (lines.length > 1 && lines.some(l => !l.oi)) continue;
+            const totalWeight = lines.reduce((a, l) => a + l.weight, 0);
+            let leftAmount = Number(f.refunded_amount), leftCash = Number(f.cash_refunded);
+            lines.forEach((l, i) => {
+                const last = i === lines.length - 1;
+                const share = totalWeight > 0 ? l.weight / totalWeight : 0;
+                const refunded = last ? round2(leftAmount) : round2(f.refunded_amount * share);
+                const cash = last ? round2(leftCash) : round2(f.cash_refunded * share);
+                leftAmount -= refunded; leftCash -= cash;
+                const price = l.oi ? Number(l.oi.unit_price) : null;
+                l.r.money = { price, refunded, cash, card: round2(refunded - cash),
+                    discount: price === null ? null : round2(price * l.r.quantity - refunded) };
+            });
+        }
+    }
+
+    function refundMethodLabel(m) {
+        if (m.cash > 0 && m.card > 0) return `${t('cart.cash')} ${money(m.cash)} + ${t('cart.card')} ${money(m.card)}`;
+        return m.cash > 0 ? t('cart.cash') : m.card > 0 ? t('cart.card') : '—';
     }
 
     function returnReasonLabel(code) {
@@ -14990,6 +15033,7 @@
         const itemsSold = lines.filter(l => l.status === 'COMPLETED' && !l.is_refunded).reduce((a,l) => a + l.quantity, 0);
         const voided = lines.filter(l => l.status !== 'COMPLETED').length;
         const orderSubtotals = computeOrderSubtotals(lines);
+        const dash = '<span class="muted">—</span>';
 
         // variant_id -> variant, and product_id -> product, built once per render, so each
         // sold line can show live per-location stock and a photo straight from the same
@@ -15077,7 +15121,7 @@
                 ${returns.length === 0 ? `<p class="muted" style="font-size:0.85rem;">${t('ds.no_returns_today')}</p>` : `
                 <div class="sale-line-table-wrap">
                 <table class="sale-line-table">
-                    <thead><tr><th>${t('ds.col_time')}</th><th>${t('ds.col_barcode')}</th><th>${t('ds.col_item')}</th><th>${t('ds.col_color')}</th><th>${t('ds.col_size')}</th><th>${t('ds.col_qty')}</th><th>${t('ds.col_reason')}</th><th>${t('ds.col_processed_by')}</th></tr></thead>
+                    <thead><tr><th>${t('ds.col_time')}</th><th>${t('ds.col_barcode')}</th><th>${t('ds.col_item')}</th><th>${t('ds.col_color')}</th><th>${t('ds.col_size')}</th><th>${t('ds.col_qty')}</th><th>${t('ds.col_price')}</th><th>${t('ds.col_discount')}</th><th>${t('ds.col_refunded')}</th><th>${t('ds.col_refund_method')}</th><th>${t('ds.col_reason')}</th><th>${t('ds.col_processed_by')}</th></tr></thead>
                     <tbody>
                         ${returns.map(r => `
                             <tr>
@@ -15087,6 +15131,10 @@
                                 <td>${escapeHtml(r.color_name)}</td>
                                 <td>${escapeHtml(r.size)}</td>
                                 <td>${r.quantity}</td>
+                                <td>${r.money && r.money.price !== null ? money(r.money.price) : dash}</td>
+                                <td>${!r.money || r.money.discount === null ? dash : r.money.discount > 0.004 ? `-${money(r.money.discount)}` : `<span class="muted">${t('ds.no_discount')}</span>`}</td>
+                                <td>${r.money ? `<b>${money(r.money.refunded)}</b>` : dash}</td>
+                                <td>${r.money ? refundMethodLabel(r.money) : dash}</td>
                                 <td>${r.return_reason ? `<span class="ds-return-reason-tag">${escapeHtml(returnReasonLabel(r.return_reason))}</span>` : `<span class="muted">—</span>`}</td>
                                 <td class="muted">${escapeHtml(r.processed_by || '—')}</td>
                             </tr>`).join('')}
