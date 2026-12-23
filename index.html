@@ -2206,7 +2206,7 @@
                     <textarea id="noteBody" class="form-input" rows="4" data-i18n-placeholder="note.placeholder" placeholder="Type your note here"></textarea>
                 </div>
                 <p class="muted" id="noteError" style="font-size:0.8rem; color:var(--danger-color); min-height:1.1em;"></p>
-                <button class="btn btn-primary btn-block mt-14" onclick="submitCustomerNote()"><i class="fas fa-check"></i> <span data-i18n="note.submit">Save note</span></button>
+                <button class="btn btn-primary btn-block mt-14" id="noteSaveBtn" onclick="submitCustomerNote()"><i class="fas fa-check"></i> <span data-i18n="note.submit">Save note</span></button>
             </div>
         </div>
     </div>
@@ -3081,7 +3081,7 @@
             'toast.price_updated_for': 'Price updated for', 'toast.sizes_suffix': 'size(s).',
             'toast.enter_nonzero_qty': 'Enter a non-zero quantity change.', 'toast.stock_updated_now_prefix': 'Stock updated — now',
             'toast.request_updated_prefix': 'Request updated →', 'toast.items_returned_suffix': 'item(s) returned to stock.',
-            'toast.items_failed_suffix': 'item(s) failed — check and retry.', 'toast.stock_request_updated': 'Stock request updated',
+            'toast.items_failed_suffix': 'item(s) failed — check and retry.', 'toast.transfer_waiting': 'A new transfer is waiting for your shop',
             'toast.register_opened': 'Register opened.', 'toast.enter_valid_amount': 'Enter a valid amount.',
             'toast.enter_reason': 'Enter a reason.', 'toast.recorded': 'Recorded.', 'toast.shift_closed_prefix': 'Shift closed. Difference:',
             'toast.no_open_shift': 'No shift is open at this store right now.',
@@ -3608,7 +3608,7 @@
             'toast.price_updated_for': 'Kaina atnaujinta:', 'toast.sizes_suffix': 'dydžiui(-iams).',
             'toast.enter_nonzero_qty': 'Įveskite nenulinį kiekio pokytį.', 'toast.stock_updated_now_prefix': 'Likutis atnaujintas — dabar',
             'toast.request_updated_prefix': 'Užsakymas atnaujintas →', 'toast.items_returned_suffix': 'prekė(-ių) grąžinta į sandėlį.',
-            'toast.items_failed_suffix': 'prekė(-ių) nepavyko — patikrinkite ir bandykite dar kartą.', 'toast.stock_request_updated': 'Prekių užsakymas atnaujintas',
+            'toast.items_failed_suffix': 'prekė(-ių) nepavyko — patikrinkite ir bandykite dar kartą.', 'toast.transfer_waiting': 'Jūsų parduotuvės laukia naujas pervežimas',
             'toast.register_opened': 'Kasa atidaryta.', 'toast.enter_valid_amount': 'Įveskite galiojančią sumą.',
             'toast.enter_reason': 'Įveskite priežastį.', 'toast.recorded': 'Įrašyta.', 'toast.shift_closed_prefix': 'Pamaina uždaryta. Skirtumas:',
             'toast.no_open_shift': 'Šioje parduotuvėje šiuo metu nėra atidarytos pamainos.',
@@ -13576,16 +13576,32 @@
         currentPickupRequestId = null;
     }
 
+    // Alerts (sound + toast) only when a request that wasn't there before starts
+    // waiting for this shop. It used to fire on every change to any request, at
+    // every till. The first load, and a switch to another shop, only set the
+    // starting point. Replies that arrive out of order are ignored.
+    let waitingRequests = null; // { locationId, ids: Set }
+    let requestBadgeSeq = 0, requestBadgeShown = 0;
     async function refreshRequestBadge() {
+        const seq = ++requestBadgeSeq;
+        const locationId = DEVICE_LOCATION_ID;
         const { data, error } = await sb.from('stock_requests')
             .select('id, status, request_type, source_location_id, target_location_id')
             .in('status', ['PENDING','ACCEPTED','IN_TRANSIT']);
-        if (error) return;
-        const count = (data || []).filter(r =>
-            (r.status === 'PENDING' && r.source_location_id === DEVICE_LOCATION_ID) ||
-            (r.status === 'ACCEPTED' && r.source_location_id === DEVICE_LOCATION_ID) ||
-            (r.status === 'IN_TRANSIT' && r.request_type === 'STORE_TRANSFER' && r.target_location_id === DEVICE_LOCATION_ID)
-        ).length;
+        if (error || seq < requestBadgeShown || locationId !== DEVICE_LOCATION_ID) return;
+        requestBadgeShown = seq;
+        const waiting = (data || []).filter(r =>
+            (r.status === 'PENDING' && r.source_location_id === locationId) ||
+            (r.status === 'ACCEPTED' && r.source_location_id === locationId) ||
+            (r.status === 'IN_TRANSIT' && r.request_type === 'STORE_TRANSFER' && r.target_location_id === locationId)
+        );
+        const count = waiting.length;
+        const known = waitingRequests && waitingRequests.locationId === locationId ? waitingRequests.ids : null;
+        waitingRequests = { locationId, ids: new Set(waiting.map(r => r.id)) };
+        if (known && waiting.some(r => !known.has(r.id))) {
+            playPing();
+            toast(t('toast.transfer_waiting'), 'info');
+        }
         const badge = document.getElementById('reqBadge');
         badge.innerText = count;
         badge.classList.toggle('hidden', count === 0);
@@ -13711,8 +13727,8 @@
         if (oldChannel) { try { sb.removeChannel(oldChannel); } catch (e) {} }
         const ch = sb.channel('pos-live')
             .on('postgres_changes', { event: '*', schema: 'public', table: 'stock_requests' }, () => {
-                playPing();
-                toast(t('toast.stock_request_updated'), 'info');
+                // No sound here: refreshRequestBadge() alerts, and only when
+                // something new is waiting for this shop.
                 if (document.getElementById('view-requests').classList.contains('active')) loadRequests();
                 else refreshRequestBadge();
             })
@@ -16006,12 +16022,17 @@
         });
     }
 
+    let noteSaveBusy = false; // extra taps while saving used to store the note again
     async function submitCustomerNote() {
+        if (noteSaveBusy) return;
         const body = document.getElementById('noteBody').value.trim();
         const errEl = document.getElementById('noteError');
         if (!body) { errEl.textContent = t('note.empty_error'); return; }
         errEl.textContent = '';
 
+        const btn = document.getElementById('noteSaveBtn');
+        noteSaveBusy = true;
+        btn.disabled = true;
         try {
             const { error } = await sb.from('customer_notes').insert({
                 body, note_type: selectedNoteType, location_id: DEVICE_LOCATION_ID, created_by: PROFILE.id
@@ -16024,6 +16045,9 @@
             // Deliberately don't clear the textarea here — offline or a
             // dropped connection shouldn't cost the person their typing.
             errEl.textContent = t('note.save_error') + ' ' + e.message;
+        } finally {
+            noteSaveBusy = false;
+            btn.disabled = false;
         }
     }
 
