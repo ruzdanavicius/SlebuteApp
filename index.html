@@ -5244,6 +5244,7 @@
     let catalogRetryTimer = null, catalogSyncTimer = null;
     let catalogForeground = 0;                                // loadInventory() calls waiting: they redraw everything themselves
     let catalogMismatches = 0, catalogMismatchFullAt = 0;
+    let catalogGuessed = false, catalogGuessTriedAt = 0;      // stock lowered here for a sale made offline
     let productsViewLoc = null;                               // the shop the `stock` numbers in `products` were worked out for
     let lastUserActivityAt = Date.now();
 
@@ -5287,12 +5288,13 @@
         btn.disabled = true;
         btn.querySelector('i').classList.add('fa-spin');
         const askedAt = Date.now();
-        if (catalogCursor === null) await loadInventory(); // nothing to update from: this downloads everything
-        const ok = catalogLoadedAt >= askedAt || await loadWholeCatalog('button');
+        const nothingYet = catalogCursor === null;
+        if (nothingYet) await loadInventory(); // nothing to update from: this downloads everything, and says so if it can't
+        const ok = catalogLoadedAt >= askedAt || (!nothingYet && await loadWholeCatalog('button'));
         btn.disabled = false;
         btn.querySelector('i').classList.remove('fa-spin');
         if (ok) toast(t('toast.list_refreshed'), 'success');
-        else toast(t('toast.load_catalog_failed') + ' ' + ((catalogError && catalogError.message) || ''), 'error');
+        else if (!nothingYet) toast(t('toast.load_catalog_failed') + ' ' + ((catalogError && catalogError.message) || ''), 'error');
     }
 
     // The numbers of the shop being viewed, picked out of a size's stockByLocation.
@@ -5459,6 +5461,7 @@
         followOpenStyleForm(openStyle);
         catalogCursor = cursor;
         catalogLoadedAt = Date.now();
+        catalogGuessed = false;
         return during;
     }
 
@@ -5491,9 +5494,9 @@
         const { data, error } = await catalogFetch(120000, fetchWholeCatalog);
         if (!error) await waitAtMost(salesRankP, 2000);
         return catalogQueue(async () => {
-            const ch = error || since === null || catalogCursor === null ? { error: error || new Error('catalogue changed meanwhile') } : await fetchCatalogChanges(since);
+            const ch = error || since === null || catalogCursor === null ? { error: error || true } : await fetchCatalogChanges(since);
             if (ch.error || ch.data.full_needed || catalogCursor === null) {
-                catalogError = ch.error || new Error('full download needed');
+                catalogError = error || (ch.error && ch.error.message ? ch.error : null);
                 catalogLoadedAt = Math.max(catalogLoadedAt, Date.now() - CATALOG_FULL_EVERY_MS + 15 * 60 * 1000); // keep our copy, try again in 15 min
                 return false;
             }
@@ -5523,12 +5526,21 @@
             if (wait > 0 && !catalogForeground) { retryCatalogLater(wait); return false; }
             return runFullLoad();
         }
-        if (catalogCursor === null || data.full_needed) return runFullLoad(); // null: an offline sale changed our numbers meanwhile
+        if (catalogCursor === null || data.full_needed) return runFullLoad(); // null: another role signed in meanwhile
         const changed = mergeCatalogChanges(data);
         catalogCursor = data.cursor;
         if (changed.size) renderCatalogChanges(changed);
-        checkCatalogTotals(data.totals);
+        if (catalogGuessed) settleGuessedStock(); // our totals can't be right yet
+        else checkCatalogTotals(data.totals);
         return true;
+    }
+
+    // Stock was lowered here for a sale made offline. Once no such sale is waiting
+    // any more (accepted or refused), one refresh beside the queue puts it right.
+    function settleGuessedStock() {
+        if (offlineQueue.some(x => x.status !== 'failed') || Date.now() - catalogGuessTriedAt < 60000) return;
+        catalogGuessTriedAt = Date.now();
+        loadWholeCatalog('offline_sale');
     }
 
     // Swaps the changed products into `products`. Returns product id -> true when
@@ -7449,8 +7461,7 @@
                 }
             }
         }
-        // These numbers are a guess, not the database's: next time download everything.
-        catalogCursor = null;
+        catalogGuessed = true; // these numbers are a guess, not the database's: see settleGuessedStock()
         lastSearchResults = null;
         renderProducts(applyPosFilters(products));
         if (document.getElementById('view-inventory').classList.contains('active')) renderProductsList();
@@ -7625,7 +7636,7 @@
             await loadInventory();
             toast(manual ? t('offline.sync_success_toast') : t('offline.item_synced_toast'), 'success');
         }
-        if (reviewCount > 0) toast(t('offline.sync_partial_toast'), 'warn');
+        if (reviewCount > 0) { toast(t('offline.sync_partial_toast'), 'warn'); queueCatalogSync(); } // refused: our lowered stock is wrong
 
         syncInFlight = false;
     }
