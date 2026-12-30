@@ -5201,9 +5201,10 @@
     // and tolerantly: until that migration is live the table does not exist, and the
     // catalogue must still load (the feature is then simply off).
     let STYLE_PRICE_OK = null; // null = not checked yet
-    async function loadStylePrices() {
+    async function loadStylePrices(signal) {
         if (STYLE_PRICE_OK === false) return {};
-        const { data, error } = await sb.from('product_style_prices').select('product_id, price, cost_price');
+        const { data, error } = await sb.from('product_style_prices').select('product_id, price, cost_price').abortSignal(signal);
+        if (error && catalogConnectionError(error)) throw error; // no answer: the whole download is tried again
         if (error) { STYLE_PRICE_OK = false; return {}; }
         STYLE_PRICE_OK = true;
         const out = {};
@@ -5225,18 +5226,21 @@
            and from the refresh button in Prekių valdymas.
        The cursor always comes from BEFORE the data it goes with, so a change that
        lands during a download is fetched next time instead of being lost.
-       Everything runs one at a time through catalogQueue(). Each answer carries
+       Updates run one at a time through catalogQueue(); a refresh of everything
+       downloads beside it, so a scan or save never waits for one. Each answer carries
        the database's own totals: if our copy adds up differently twice in a row,
        it is downloaded again (checkCatalogTotals). */
     const CATALOG_FULL_EVERY_MS = 4 * 3600 * 1000 + Math.floor(Math.random() * 10 * 60 * 1000); // spread out, so tills don't all load at once
     const CATALOG_RETRY_MS = 15000;
+    const CATALOG_FALLBACK_MS = 5 * 60 * 1000;                // changes function broken: quiet updates download everything at most this often
     let catalogStarted = false;                               // the first loadInventory() has been asked for
     let catalogCursor = null, catalogRole = null;
     let catalogLoadedAt = 0;
     let catalogError = null;                                  // why the last download failed
     let catalogBusy = Promise.resolve();
-    let catalogQueuedFull = null, catalogQueuedSync = null;   // asked for, not started yet
-    let catalogRequest = null;                                // { abort, startedAt } of the request in flight
+    let catalogQueuedSync = null;                             // asked for, not started yet
+    let catalogRefreshing = null;                             // a full download running beside the queue
+    const catalogRequests = new Set();                        // { abort, startedAt } of the requests in flight
     let catalogRetryTimer = null, catalogSyncTimer = null;
     let catalogForeground = 0;                                // loadInventory() calls waiting: they redraw everything themselves
     let catalogMismatches = 0, catalogMismatchFullAt = 0;
@@ -5282,7 +5286,9 @@
     async function refreshWholeCatalog(btn) {
         btn.disabled = true;
         btn.querySelector('i').classList.add('fa-spin');
-        const ok = await loadWholeCatalog('button');
+        const askedAt = Date.now();
+        if (catalogCursor === null) await loadInventory(); // nothing to update from: this downloads everything
+        const ok = catalogLoadedAt >= askedAt || await loadWholeCatalog('button');
         btn.disabled = false;
         btn.querySelector('i').classList.remove('fa-spin');
         if (ok) toast(t('toast.list_refreshed'), 'success');
@@ -5360,7 +5366,8 @@
     // Every active style -> { data, error }.
     async function fetchWholeCatalog(signal) {
         if (!(PROFILE && (PROFILE.role === 'admin' || PROFILE.role === 'manager'))) return sb.rpc('rpc_get_pos_catalog').abortSignal(signal);
-        const stylePricesP = loadStylePrices();
+        const stylePricesP = loadStylePrices(signal);
+        stylePricesP.catch(() => {}); // reported by the await below
         // The API hands back at most 1000 rows per request. Once the catalogue
         // grew past 1000 styles, everything after the 1000th name (T…, V…, Ž…)
         // silently went missing here: not searchable, not sellable from this
@@ -5402,28 +5409,36 @@
     const waitAtMost = (promise, ms) => Promise.race([promise, new Promise(res => setTimeout(res, ms))]);
     async function catalogFetch(ms, run) {
         const ctl = new AbortController();
-        const mine = catalogRequest = { abort: () => ctl.abort(), startedAt: Date.now() };
+        const mine = { abort: () => ctl.abort(), startedAt: Date.now() };
+        catalogRequests.add(mine);
         const timer = setTimeout(mine.abort, ms);
-        try { return await run(ctl.signal); }
+        // Also ends when something before the request itself hangs (e.g. renewing the login).
+        const stopped = new Promise((_, rej) => ctl.signal.addEventListener('abort', () => rej(Object.assign(new Error('timeout'), { name: 'AbortError' }))));
+        try { return await Promise.race([run(ctl.signal), stopped]); }
         catch (error) { return { data: null, error }; }
-        finally { clearTimeout(timer); if (catalogRequest === mine) catalogRequest = null; }
+        finally { clearTimeout(timer); catalogRequests.delete(mine); }
     }
-    const fetchCatalogChanges = () => catalogFetch(15000, signal => sb.rpc('rpc_get_catalog_changes', { p_since: catalogCursor }).abortSignal(signal));
+    const fetchCatalogChanges = since => catalogFetch(15000, signal => sb.rpc('rpc_get_catalog_changes', { p_since: since }).abortSignal(signal));
 
-    function catalogConnectionError(error) { return !navigator.onLine || isNetworkError(error) || /abort|timeout/i.test(`${error && error.name} ${error && error.message}`); }
-    function retryCatalogLater() {
-        if (!catalogRetryTimer) catalogRetryTimer = setTimeout(() => { catalogRetryTimer = null; syncCatalog(); }, CATALOG_RETRY_MS);
+    // No answer, as opposed to the database answering with an error (those carry its error code).
+    function catalogConnectionError(error) {
+        if (!navigator.onLine) return true;
+        if (error && /^([0-9A-Z]{5}|PGRST\d+)$/.test(String(error.code || ''))) return false;
+        return isNetworkError(error) || /abort|timeout/i.test(`${error && error.name} ${error && error.message}`);
+    }
+    function retryCatalogLater(ms = CATALOG_RETRY_MS) {
+        if (!catalogRetryTimer) catalogRetryTimer = setTimeout(() => { catalogRetryTimer = null; syncCatalog(); }, ms);
     }
 
-    // Both resolve to true when the copy on this till is current.
-    function loadWholeCatalog(reason) {
-        if (!catalogQueuedFull) catalogQueuedFull = catalogQueue(() => { catalogQueuedFull = null; return runFullLoad(reason); });
-        return catalogQueuedFull;
-    }
+    // Resolves to true when the copy on this till is current.
     function syncCatalog() {
-        if (catalogQueuedFull) return catalogQueuedFull;
         if (!catalogQueuedSync) catalogQueuedSync = catalogQueue(() => { catalogQueuedSync = null; return runSync(); });
         return catalogQueuedSync;
+    }
+    // Download everything while the till keeps working on the copy it has.
+    function loadWholeCatalog(reason) {
+        if (!catalogRefreshing) catalogRefreshing = refreshBeside(reason).catch(e => { catalogError = e; console.error('catalog', e); return false; }).finally(() => { catalogRefreshing = null; });
+        return catalogRefreshing;
     }
     // For announcements: a delivery or a multi-item sale is many at once, so wait
     // a moment and fetch them together. Before the first load there is nothing to update.
@@ -5432,16 +5447,25 @@
         catalogSyncTimer = setTimeout(() => { catalogSyncTimer = null; syncCatalog(); }, 400);
     }
 
-    async function runFullLoad(reason) {
-        const startedAt = Date.now();
-        // Only decides the order of the cards, so never hold the catalogue up for it.
-        const salesRankP = loadProductSalesRank().then(rank => { productSalesRank = rank; }).catch(() => {});
-        // First catch up / get the bookmark, then download.
-        const ch = await fetchCatalogChanges();
-        const caughtUp = !ch.error && catalogCursor !== null && !ch.data.full_needed;
-        if (caughtUp) { const changed = mergeCatalogChanges(ch.data); catalogCursor = ch.data.cursor; renderCatalogChanges(changed); }
-        const before = caughtUp ? new Map(products.map(p => [p.id, catalogFingerprint(p)])) : null;
+    function loadSalesRank() { // only decides the order of the cards
+        return loadProductSalesRank().then(rank => { productSalesRank = rank; }).catch(() => {});
+    }
+    // `changes`: what changed while it was downloading. The open form is compared once, at the end.
+    function useWholeCatalog(data, cursor, changes) {
+        const openStyle = products.find(p => p.id === editingProductId);
+        products = data.map(mapCatalogProduct);
+        productsViewLoc = VIEW_LOCATION_ID;
+        const during = changes ? mergeCatalogChanges(changes, false) : null;
+        followOpenStyleForm(openStyle);
+        catalogCursor = cursor;
+        catalogLoadedAt = Date.now();
+        return during;
+    }
 
+    // Nothing usable to update from: everything waits for this one, as it always did.
+    async function runFullLoad() {
+        const salesRankP = loadSalesRank();
+        const ch = await fetchCatalogChanges(null); // the bookmark, BEFORE the download
         const { data, error } = await catalogFetch(120000, fetchWholeCatalog);
         if (error) {
             catalogError = error;
@@ -5449,29 +5473,57 @@
             return false;
         }
         await waitAtMost(salesRankP, 2000);
-        const openStyle = products.find(p => p.id === editingProductId);
-        products = (data || []).map(mapCatalogProduct);
-        productsViewLoc = VIEW_LOCATION_ID;
-        followOpenStyleForm(openStyle);
-        catalogCursor = ch.error ? null : ch.data.cursor;
-        catalogLoadedAt = Date.now();
+        useWholeCatalog(data || [], ch.error ? null : ch.data.cursor);
         renderCatalogChanges(null);
-        if (before) await reportCatalogDrift(before, reason, startedAt);
         return true;
+    }
+
+    // The refresh of everything (timed, button, failed check). The download runs
+    // beside the queue; only putting it in place takes a turn, together with what
+    // changed since it started.
+    async function refreshBeside(reason) {
+        const startedAt = Date.now();
+        if (!(await syncCatalog())) return false;
+        if (catalogLoadedAt >= startedAt) return true; // that already downloaded everything
+        const since = catalogCursor;
+        const before = new Map(products.map(p => [p.id, catalogFingerprint(p)]));
+        const salesRankP = loadSalesRank();
+        const { data, error } = await catalogFetch(120000, fetchWholeCatalog);
+        if (!error) await waitAtMost(salesRankP, 2000);
+        return catalogQueue(async () => {
+            const ch = error || since === null || catalogCursor === null ? { error: error || new Error('catalogue changed meanwhile') } : await fetchCatalogChanges(since);
+            if (ch.error || ch.data.full_needed || catalogCursor === null) {
+                catalogError = ch.error || new Error('full download needed');
+                catalogLoadedAt = Math.max(catalogLoadedAt, Date.now() - CATALOG_FULL_EVERY_MS + 15 * 60 * 1000); // keep our copy, try again in 15 min
+                return false;
+            }
+            const full = new Map(data.map(mapCatalogProduct).map(p => [p.id, catalogFingerprint(p)]));
+            const during = useWholeCatalog(data, ch.data.cursor, ch.data);
+            renderCatalogChanges(null);
+            // Proof that updating works: what we had must equal the download. Products changed meanwhile are left out.
+            const ids = [...new Set([...before.keys(), ...full.keys()])].filter(id => !during.has(id) && before.get(id) !== full.get(id));
+            TRACK.track('catalog_full', { reason, products: products.length, drift: ids.length, ids: ids.slice(0, 20) }, { ms: Date.now() - startedAt });
+            return true;
+        });
     }
 
     async function runSync() {
         if (!PROFILE) return false;
-        if (catalogCursor === null) return runFullLoad('no_cursor');
-        const { data, error } = await fetchCatalogChanges();
+        // Quiet updates must not download everything again and again while the
+        // changes function is broken. Someone's own action still does, as before.
+        const wait = !catalogForeground && products.length ? catalogLoadedAt + CATALOG_FALLBACK_MS - Date.now() : 0;
+        if (catalogCursor === null) {
+            if (wait > 0) { retryCatalogLater(wait); return false; }
+            return runFullLoad();
+        }
+        const { data, error } = await fetchCatalogChanges(catalogCursor);
         if (error) {
             catalogError = error;
             if (catalogConnectionError(error)) { retryCatalogLater(); return false; }
-            catalogCursor = null; // the changes function itself fails: download everything, as before
-            return runFullLoad('sync_failed');
+            if (wait > 0 && !catalogForeground) { retryCatalogLater(wait); return false; }
+            return runFullLoad();
         }
-        if (catalogCursor === null) return runFullLoad('no_cursor'); // an offline sale changed our numbers meanwhile
-        if (data.full_needed) return runFullLoad('full_needed');
+        if (catalogCursor === null || data.full_needed) return runFullLoad(); // null: an offline sale changed our numbers meanwhile
         const changed = mergeCatalogChanges(data);
         catalogCursor = data.cursor;
         if (changed.size) renderCatalogChanges(changed);
@@ -5481,7 +5533,7 @@
 
     // Swaps the changed products into `products`. Returns product id -> true when
     // more than its stock changed on the POS card.
-    function mergeCatalogChanges(data) {
+    function mergeCatalogChanges(data, followForm = true) {
         const incoming = (data.products || []).map(mapCatalogProduct);
         const fresh = new Map(incoming.map(p => [p.id, p]));
         const changed = new Map((data.removed || []).map(id => [id, true]));
@@ -5503,7 +5555,7 @@
             next.splice(at === -1 ? next.length : at, 0, n);
         }
         products = next;
-        if (changed.has(editingProductId)) followOpenStyleForm(openStyle);
+        if (followForm && changed.has(editingProductId)) followOpenStyleForm(openStyle);
         return changed;
     }
 
@@ -5603,28 +5655,17 @@
         loadWholeCatalog('mismatch');
     }
 
-    // Proof that syncing works: after a full download, compare it with the copy we
-    // had. Products that changed during the download are left out.
+    // Everything that must be equal between our copy and a fresh download (refreshBeside).
     function catalogFingerprint(p) {
         return JSON.stringify([p.name, p.base_barcode, p.description, p.image_url, p.category, p.size_range, p.composition, p.supplierId,
             p.isFeaturedOnline, p.featuredWebTitle, p.images, p.emptyColors, p.defaultPrice, p.defaultCost, p.variants]);
-    }
-    async function reportCatalogDrift(before, reason, startedAt) {
-        const after = new Map(products.map(p => [p.id, catalogFingerprint(p)]));
-        const { data, error } = await fetchCatalogChanges();
-        if (error || data.full_needed || catalogCursor === null) return;
-        const during = mergeCatalogChanges(data);
-        catalogCursor = data.cursor;
-        if (during.size) renderCatalogChanges(during);
-        const ids = [...new Set([...before.keys(), ...after.keys()])].filter(id => !during.has(id) && before.get(id) !== after.get(id));
-        TRACK.track('catalog_full', { reason, products: after.size, drift: ids.length, ids: ids.slice(0, 20) }, { ms: Date.now() - startedAt });
     }
 
     // A full download now and then as a safety net: first use of the day, then
     // every 4 hours. Only while someone is using the till, and never in the middle
     // of a sale, an open window or a style being edited.
     function maybeFullRefresh() {
-        if (!PROFILE || !catalogLoadedAt || catalogQueuedFull || !navigator.onLine || document.visibilityState === 'hidden') return;
+        if (!PROFILE || !catalogLoadedAt || catalogRefreshing || !navigator.onLine || document.visibilityState === 'hidden') return;
         const now = Date.now();
         const newDay = new Date(catalogLoadedAt).toDateString() !== new Date(now).toDateString();
         if (!newDay && now - catalogLoadedAt < CATALOG_FULL_EVERY_MS) return;
@@ -13922,7 +13963,6 @@
     let pendingInventoryPatches = [];
     let inventoryPatchTimer = null;
 
-    var newVariantReloadTimer = null;
     function applyInventoryRealtimePatch(row) {
         for (const prod of products) {
             for (const v of prod.variants) {
@@ -13952,11 +13992,9 @@
                 return prod.id;
             }
         }
-        // Variant not found locally (a brand-new product added on another
-        // device mid-shift): reload the catalogue shortly so it's known and
-        // sellable here (debounced, so a whole delivery = one reload).
-        if (newVariantReloadTimer) clearTimeout(newVariantReloadTimer);
-        newVariantReloadTimer = setTimeout(() => { newVariantReloadTimer = null; loadInventory().catch(() => {}); }, 3000);
+        // Variant not found locally (a brand-new product added on another device
+        // mid-shift): fetch it quietly, without clearing a scan or search in progress.
+        queueCatalogSync();
         return null;
     }
 
@@ -14088,7 +14126,7 @@
             && realtimeChannel && realtimeChannel.state === 'joined';
         if (!quickWake) {
             // A download cut off by the sleep must not hold up the fresh one.
-            if (catalogRequest && Date.now() - catalogRequest.startedAt > 30000) catalogRequest.abort();
+            catalogRequests.forEach(r => { if (Date.now() - r.startedAt > 30000) r.abort(); });
             subscribeRealtime();
             if (document.getElementById('view-pos').classList.contains('active')) loadInventory();
             else queueCatalogSync();
