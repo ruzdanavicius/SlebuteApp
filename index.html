@@ -1551,6 +1551,7 @@
                         <button class="btn btn-primary btn-block" onclick="startNewProduct()"><i class="fas fa-plus"></i> <span data-i18n="inv.new_style">New Style</span></button>
                         <input type="text" class="form-input mt-14 kb-toggle-input" inputmode="none" id="productSearchBox" placeholder="Search styles... (try multiple words, e.g. sale supplier)" data-i18n-placeholder="inv.search_styles" oninput="renderProductsList()" onkeydown="if(event.key==='Enter'){event.preventDefault();openFirstStyleFromSearch();}" style="margin-top:14px;">
                         <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;">
+                            <button type="button" class="category-chip" id="catalogRefreshBtn" onclick="refreshWholeCatalog(this)" title="Refresh the list" aria-label="Refresh the list" data-i18n-title="inv.refresh_list"><i class="fas fa-rotate"></i></button>
                             <button type="button" class="category-chip hidden" id="noSizesFilterChip" onclick="toggleNoSizesFilter()"></button>
                             <button type="button" class="category-chip hidden" id="noPriceFilterChip" onclick="toggleNoPriceFilter()"></button>
                             <button type="button" class="category-chip hidden" id="webOnlyFilterChip" onclick="toggleWebOnlyFilter()"></button>
@@ -3308,7 +3309,7 @@
             'register.cash_movements': 'Cash Movements', 'register.no_movements': 'No movements yet.',
             'toast.shift_opened': 'Shift opened!',
             'pos.no_products': 'No products found.', 'pos.in_stock_suffix': 'in stock', 'pos.out_of_stock': 'Out of stock',
-            'pos.load_failed': "Couldn't load products.", 'pos.retry': 'Try again',
+            'pos.load_failed': "Couldn't load products.", 'inv.refresh_list': 'Refresh the list', 'toast.list_refreshed': 'List refreshed', 'pos.retry': 'Try again',
             'pos.all_categories': 'All', 'pos.uncategorized': 'Uncategorized',
             'pos.low_suffix': 'low', 'pos.no_barcode': 'No barcode', 'vm.ref': 'Ref:', 'vm.back_to_sizes': 'Back to sizes',
             'cart.bag_empty': 'Bag is empty', 'cart.disc_label': 'disc', 'cart.request_options': 'Request Options',
@@ -3923,7 +3924,7 @@
             'register.cash_movements': 'Grynųjų judėjimas', 'register.no_movements': 'Judėjimų dar nėra.',
             'toast.shift_opened': 'Pamaina atidaryta!',
             'pos.no_products': 'Prekių nerasta.', 'pos.in_stock_suffix': 'prekyboje', 'pos.out_of_stock': 'Nėra prekyboje',
-            'pos.load_failed': 'Nepavyko įkelti prekių.', 'pos.retry': 'Bandykite dar kartą',
+            'pos.load_failed': 'Nepavyko įkelti prekių.', 'inv.refresh_list': 'Atnaujinti sąrašą', 'toast.list_refreshed': 'Sąrašas atnaujintas', 'pos.retry': 'Bandykite dar kartą',
             'pos.all_categories': 'Visos', 'pos.uncategorized': 'Be kategorijos',
             'pos.low_suffix': 'mažai', 'pos.no_barcode': 'Nėra kodo', 'vm.ref': 'Kodas:', 'vm.back_to_sizes': 'Atgal į dydžius',
             'cart.bag_empty': 'Krepšelis tuščias', 'cart.disc_label': 'nuolaida', 'cart.request_options': 'Užsakymo parinktys',
@@ -5443,120 +5444,72 @@
     // and tolerantly: until that migration is live the table does not exist, and the
     // catalogue must still load (the feature is then simply off).
     let STYLE_PRICE_OK = null; // null = not checked yet
-    async function loadStylePrices() {
+    async function loadStylePrices(signal) {
         if (STYLE_PRICE_OK === false) return {};
-        const { data, error } = await sb.from('product_style_prices').select('product_id, price, cost_price');
+        const { data, error } = await sb.from('product_style_prices').select('product_id, price, cost_price').abortSignal(signal);
+        if (error && catalogConnectionError(error)) throw error; // no answer: the whole download is tried again
         if (error) { STYLE_PRICE_OK = false; return {}; }
         STYLE_PRICE_OK = true;
         const out = {};
-        (data || []).forEach(r => { out[r.product_id] = { price: Number(r.price), cost: r.cost_price == null ? null : Number(r.cost_price) }; });
+        (data || []).forEach(r => { out[r.product_id] = { price: r.price, cost_price: r.cost_price }; });
         return out;
     }
 
+    /* ---------------- Keeping the catalogue current ----------------
+       The whole catalogue is ~250 KB compressed and used to be downloaded again
+       after about 45 different actions. Now (same design as Sandėlis):
+         - loadInventory() is still what every action calls when it needs current
+           numbers on screen. It fetches only the products that changed since
+           `catalogCursor`; the first time, and whenever that is not possible, it
+           downloads everything.
+         - Changes made elsewhere are announced through the catalog_changes table
+           (see subscribeRealtime) and merged quietly: a scan, search, basket or
+           open form is never disturbed.
+         - A full download still runs now and then as a safety net (maybeFullRefresh)
+           and from the refresh button in Prekių valdymas.
+       The cursor always comes from BEFORE the data it goes with, so a change that
+       lands during a download is fetched next time instead of being lost.
+       Updates run one at a time through catalogQueue(); a refresh of everything
+       downloads beside it, so a scan or save never waits for one. Each answer carries
+       the database's own totals: if our copy adds up differently twice in a row,
+       it is downloaded again (checkCatalogTotals). */
+    const CATALOG_FULL_EVERY_MS = 4 * 3600 * 1000 + Math.floor(Math.random() * 10 * 60 * 1000); // spread out, so tills don't all load at once
+    const CATALOG_RETRY_MS = 15000;
+    const CATALOG_FALLBACK_MS = 5 * 60 * 1000;                // changes function broken: quiet updates download everything at most this often
+    let catalogStarted = false;                               // the first loadInventory() has been asked for
+    let catalogCursor = null, catalogRole = null;
+    let catalogLoadedAt = 0;
+    let catalogError = null;                                  // why the last download failed
+    let catalogBusy = Promise.resolve();
+    let catalogQueuedSync = null;                             // asked for, not started yet
+    let catalogRefreshing = null;                             // a full download running beside the queue
+    const catalogRequests = new Set();                        // { abort, startedAt } of the requests in flight
+    let catalogRetryTimer = null, catalogSyncTimer = null;
+    let catalogForeground = 0;                                // loadInventory() calls waiting: they redraw everything themselves
+    let catalogMismatches = 0, catalogMismatchFullAt = 0;
+    let catalogGuessed = false, catalogGuessTriedAt = 0;      // stock lowered here for a sale made offline
+    let productsViewLoc = null;                               // the shop the `stock` numbers in `products` were worked out for
+    let lastUserActivityAt = Date.now();
+
     async function loadInventory() {
-        const isPriv = PROFILE && (PROFILE.role === 'admin' || PROFILE.role === 'manager');
-        let data, error;
-        const stylePricesP = isPriv ? loadStylePrices() : Promise.resolve({});
-        const salesRankP = loadProductSalesRank();
-        if (isPriv) {
-            // The API hands back at most 1000 rows per request. Once the catalogue
-            // grew past 1000 styles, everything after the 1000th name (T…, V…, Ž…)
-            // silently went missing here: not searchable, not sellable from this
-            // screen, yet still owning its code in the database. So read page by
-            // page until a short page says that was the last one. `id` breaks ties
-            // between equal names so a style can't fall between two pages.
-            const PAGE = 1000;
-            data = [];
-            for (let from = 0; ; from += PAGE) {
-                const res = await sb.from('products')
-                    .select(`id, name, base_barcode, description, image_url, category, is_active, size_range, composition, supplier_id,
-                    product_colors ( id, color_name, color_hex, image_url,
-                        product_variants ( id, size, sku, price, cost_price, vat_rate, is_active, is_clearance, clearance_reason, source_variant_id, original_price, sale_pct,
-                            inventory ( quantity, reserved_quantity, storage_quantity, location_id, safety_stock_threshold )
-                        )
-                    ),
-                    featured_products ( is_active, web_title ),
-                    product_images ( id, image_url, sort_order )`)
-                    .eq('is_active', true)
-                    .order('name').order('id')
-                    .range(from, from + PAGE - 1);
-                if (res.error) { error = res.error; break; }
-                data.push(...(res.data || []));
-                if ((res.data || []).length < PAGE) break;
-            }
-        } else {
-            ({ data, error } = await sb.rpc('rpc_get_pos_catalog'));
-        }
-        if (error) {
-            console.error(error);
-            toast(t('toast.load_catalog_failed') + ' ' + error.message, 'error');
+        catalogStarted = true;
+        if (PROFILE && PROFILE.role !== catalogRole) { catalogCursor = null; catalogRole = PROFILE.role; } // another role sees other fields
+        // Another shop picked: every shop's numbers are already here, show them at once.
+        if (products.length && productsViewLoc !== VIEW_LOCATION_ID) { applyViewedShop(); renderProducts(applyPosFilters(products)); }
+        catalogForeground++;
+        let ok = false;
+        try { ok = await syncCatalog(); } finally { catalogForeground--; }
+        if (!ok) {
+            console.error(catalogError);
+            toast(t('toast.load_catalog_failed') + ' ' + ((catalogError && catalogError.message) || ''), 'error');
             // Toasts auto-dismiss in a few seconds — a cashier who looks away
             // mid-failure must not come back to a silently blank grid with no
             // way to tell what happened or what to do. This persists until a
-            // retry succeeds (loadInventory() overwrites it via renderProducts()).
-            grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><i class="fas fa-triangle-exclamation"></i>${t('pos.load_failed')}<div style="margin-top:16px;"><button class="btn btn-primary" onclick="loadInventory()"><i class="fas fa-rotate"></i> ${t('pos.retry')}</button></div></div>`;
+            // retry succeeds. With products already loaded they stay on screen.
+            if (!products.length) grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><i class="fas fa-triangle-exclamation"></i>${t('pos.load_failed')}<div style="margin-top:16px;"><button class="btn btn-primary" onclick="loadInventory()"><i class="fas fa-rotate"></i> ${t('pos.retry')}</button></div></div>`;
+            else renderCatalogChanges(null);
             return;
         }
-
-        const stylePrices = await stylePricesP;
-        productSalesRank = await salesRankP;
-        products = (data || []).map(prod => {
-            const variants = [];
-            // Colours saved ahead of their sizes (no size row at all yet) — shown
-            // as empty colour blocks in Prekių valdymas so the name is not lost.
-            const emptyColors = (prod.product_colors || []).filter(c => !(c.product_variants || []).length)
-                .map(c => ({ id: c.id, name: c.color_name, hex: c.color_hex }));
-            const sp = stylePrices[prod.id];
-            for (const color of (prod.product_colors || [])) {
-                for (const v of (color.product_variants || [])) {
-                    if (!v.is_active) continue;
-                    const invRow = (v.inventory || []).find(i => i.location_id === VIEW_LOCATION_ID);
-                    const stockByLocation = {};
-                    for (const i of (v.inventory || [])) {
-                        // storage_quantity is per (variant, location) — same row `quantity`
-                        // already lives on, same "per-store" scoping. Šeškinė's storage
-                        // count is independent of Pašilaičiai's; moving a unit to storage
-                        // at whichever store is VIEW_LOCATION_ID only ever touches that
-                        // store's row, never any other location's.
-                        stockByLocation[i.location_id] = { quantity: i.quantity, reserved: i.reserved_quantity, storage: i.storage_quantity || 0 };
-                    }
-                    variants.push({
-                        id: v.id, size: v.size, sku: v.sku, price: v.price, costPrice: v.cost_price, vatRate: v.vat_rate,
-                        colorId: color.id, colorName: color.color_name, colorHex: color.color_hex,
-                        colorImage: color.image_url,
-                        isClearance: !!v.is_clearance, clearanceReason: v.clearance_reason || null, sourceVariantId: v.source_variant_id || null,
-                        originalPrice: v.original_price != null ? Number(v.original_price) : null, salePct: v.sale_pct || null, // sale items only
-                        stock: invRow ? invRow.quantity : 0,
-                        reserved: invRow ? invRow.reserved_quantity : 0,
-                        storageStock: invRow ? (invRow.storage_quantity || 0) : 0, // at VIEW_LOCATION_ID only — see stockByLocation for other stores
-                        safetyThreshold: invRow ? invRow.safety_stock_threshold : 2,
-                        stockByLocation // { [location_id]: {quantity, reserved, storage} } — every store, not just the one being viewed
-                    });
-                }
-            }
-            // PostgREST embeds a to-one relation (product_id is UNIQUE on
-            // featured_products) as either an object or a single-item array
-            // depending on version — handle both rather than assuming.
-            const featuredRow = Array.isArray(prod.featured_products) ? prod.featured_products[0] : prod.featured_products;
-            // Cover photo (image_url) first, then the extra gallery angles in
-            // sort_order — the same ordered list the Manage Catalogue photo
-            // strip and rpc_get_featured_products() both use. Max 4, enforced
-            // server-side too (product_images_limit_trg).
-            const galleryUrls = (prod.product_images || []).slice().sort((a, b) => a.sort_order - b.sort_order).map(i => i.image_url);
-            const images = prod.image_url ? [prod.image_url, ...galleryUrls] : galleryUrls;
-            return {
-                id: prod.id, name: prod.name, base_barcode: prod.base_barcode, description: prod.description,
-                image_url: prod.image_url, category: prod.category, size_range: prod.size_range,
-                composition: prod.composition,
-                supplierId: prod.supplier_id, // style-level, not per-SKU — a shop sources a whole style from one supplier
-                isFeaturedOnline: !!(featuredRow && featuredRow.is_active),
-                featuredWebTitle: (featuredRow && featuredRow.web_title) || '',
-                images,
-                emptyColors,
-                defaultPrice: sp ? sp.price : null, defaultCost: sp ? sp.cost : null,
-                variants
-            };
-        });
         lastSearchResults = null; // a fresh catalog load supersedes any in-progress style/barcode search
         // The search box's own text is part of that same "supersedes" — a
         // scanned/typed code left in the field after an automatic reload
@@ -5564,14 +5517,420 @@
         // forceResync(), etc.) would otherwise sit there pointing at a
         // filter that no longer applies, since the grid above always goes
         // back to the full (category-filtered) catalog. Never clears mid-
-        // type: every call here is a genuine full reload, not the field's
-        // own oninput handler.
+        // type: every call here is a genuine reload, not the field's own
+        // oninput handler, and changes made elsewhere don't come this way.
         barcodeInput.value = '';
         renderCategoryFilterBar();
         renderProducts(applyPosFilters(products));
         if (document.getElementById('view-inventory').classList.contains('active')) renderProductsList();
         if (catalogViewActive()) scheduleCatalogRender(0);
     }
+
+    // The refresh button in Prekių valdymas: download everything, whatever we think we have.
+    async function refreshWholeCatalog(btn) {
+        btn.disabled = true;
+        btn.querySelector('i').classList.add('fa-spin');
+        const askedAt = Date.now();
+        const nothingYet = catalogCursor === null;
+        if (nothingYet) await loadInventory(); // nothing to update from: this downloads everything, and says so if it can't
+        const ok = catalogLoadedAt >= askedAt || (!nothingYet && await loadWholeCatalog('button'));
+        btn.disabled = false;
+        btn.querySelector('i').classList.remove('fa-spin');
+        if (ok) toast(t('toast.list_refreshed'), 'success');
+        else if (!nothingYet) toast(t('toast.load_catalog_failed') + ' ' + ((catalogError && catalogError.message) || ''), 'error');
+    }
+
+    // The numbers of the shop being viewed, picked out of a size's stockByLocation.
+    function stockAtViewedShop(stockByLocation) {
+        const s = stockByLocation[VIEW_LOCATION_ID];
+        return { stock: s ? s.quantity : 0, reserved: s ? s.reserved : 0, storageStock: s ? s.storage : 0, safetyThreshold: s ? s.threshold : 2 };
+    }
+    function applyViewedShop() {
+        for (const p of products) for (const v of p.variants) Object.assign(v, stockAtViewedShop(v.stockByLocation));
+        productsViewLoc = VIEW_LOCATION_ID;
+    }
+
+    // One product as the database returns it -> the shape every screen here reads.
+    // Used for the full download and for single changed products alike. Sorted by
+    // id because the two sources don't promise the same order of colours.
+    function mapCatalogProduct(prod) {
+        const byId = list => (list || []).slice().sort((a, b) => a.id - b.id);
+        const variants = [];
+        // Colours saved ahead of their sizes (no size row at all yet) — shown
+        // as empty colour blocks in Prekių valdymas so the name is not lost.
+        const emptyColors = byId(prod.product_colors).filter(c => !(c.product_variants || []).length)
+            .map(c => ({ id: c.id, name: c.color_name, hex: c.color_hex }));
+        const sp = prod.style_price;
+        for (const color of byId(prod.product_colors)) {
+            for (const v of byId(color.product_variants)) {
+                if (!v.is_active) continue;
+                const stockByLocation = {};
+                for (const i of (v.inventory || [])) {
+                    // storage_quantity is per (variant, location) — same row `quantity`
+                    // already lives on, same "per-store" scoping. Šeškinė's storage
+                    // count is independent of Pašilaičiai's; moving a unit to storage
+                    // at whichever store is VIEW_LOCATION_ID only ever touches that
+                    // store's row, never any other location's.
+                    stockByLocation[i.location_id] = { quantity: i.quantity, reserved: i.reserved_quantity, storage: i.storage_quantity || 0, threshold: i.safety_stock_threshold };
+                }
+                variants.push({
+                    id: v.id, size: v.size, sku: v.sku, price: v.price, costPrice: v.cost_price, vatRate: v.vat_rate,
+                    colorId: color.id, colorName: color.color_name, colorHex: color.color_hex,
+                    colorImage: color.image_url,
+                    isClearance: !!v.is_clearance, clearanceReason: v.clearance_reason || null, sourceVariantId: v.source_variant_id || null,
+                    originalPrice: v.original_price != null ? Number(v.original_price) : null, salePct: v.sale_pct || null, // sale items only
+                    ...stockAtViewedShop(stockByLocation), // stock, reserved, storageStock, safetyThreshold — see stockByLocation for other stores
+                    stockByLocation // { [location_id]: {quantity, reserved, storage, threshold} } — every store, not just the one being viewed
+                });
+            }
+        }
+        // PostgREST embeds a to-one relation (product_id is UNIQUE on
+        // featured_products) as either an object or a single-item array
+        // depending on version — handle both rather than assuming.
+        const featuredRow = Array.isArray(prod.featured_products) ? prod.featured_products[0] : prod.featured_products;
+        // Cover photo (image_url) first, then the extra gallery angles in
+        // sort_order — the same ordered list the Manage Catalogue photo
+        // strip and rpc_get_featured_products() both use. Max 4, enforced
+        // server-side too (product_images_limit_trg).
+        const galleryUrls = (prod.product_images || []).slice().sort((a, b) => a.sort_order - b.sort_order).map(i => i.image_url);
+        const images = prod.image_url ? [prod.image_url, ...galleryUrls] : galleryUrls;
+        return {
+            id: prod.id, name: prod.name, base_barcode: prod.base_barcode, description: prod.description,
+            image_url: prod.image_url, category: prod.category, size_range: prod.size_range,
+            composition: prod.composition,
+            supplierId: prod.supplier_id, // style-level, not per-SKU — a shop sources a whole style from one supplier
+            isFeaturedOnline: !!(featuredRow && featuredRow.is_active),
+            featuredWebTitle: (featuredRow && featuredRow.web_title) || '',
+            images,
+            emptyColors,
+            defaultPrice: sp ? Number(sp.price) : null, defaultCost: sp && sp.cost_price != null ? Number(sp.cost_price) : null,
+            variants
+        };
+    }
+
+    // Every active style -> { data, error }.
+    async function fetchWholeCatalog(signal) {
+        if (!(PROFILE && (PROFILE.role === 'admin' || PROFILE.role === 'manager'))) return sb.rpc('rpc_get_pos_catalog').abortSignal(signal);
+        const stylePricesP = loadStylePrices(signal);
+        stylePricesP.catch(() => {}); // reported by the await below
+        // The API hands back at most 1000 rows per request. Once the catalogue
+        // grew past 1000 styles, everything after the 1000th name (T…, V…, Ž…)
+        // silently went missing here: not searchable, not sellable from this
+        // screen, yet still owning its code in the database. So read page by
+        // page until a short page says that was the last one. `id` breaks ties
+        // between equal names so a style can't fall between two pages.
+        const PAGE = 1000;
+        const data = [];
+        for (let from = 0; ; from += PAGE) {
+            const res = await sb.from('products')
+                .select(`id, name, base_barcode, description, image_url, category, is_active, size_range, composition, supplier_id,
+                product_colors ( id, color_name, color_hex, image_url,
+                    product_variants ( id, size, sku, price, cost_price, vat_rate, is_active, is_clearance, clearance_reason, source_variant_id, original_price, sale_pct,
+                        inventory ( quantity, reserved_quantity, storage_quantity, location_id, safety_stock_threshold )
+                    )
+                ),
+                featured_products ( is_active, web_title ),
+                product_images ( id, image_url, sort_order )`)
+                .eq('is_active', true)
+                .order('name').order('id')
+                .range(from, from + PAGE - 1)
+                .abortSignal(signal);
+            if (res.error) return { data: null, error: res.error };
+            data.push(...(res.data || []));
+            if ((res.data || []).length < PAGE) break;
+        }
+        const stylePrices = await stylePricesP;
+        data.forEach(p => { p.style_price = stylePrices[p.id] || null; });
+        return { data, error: null };
+    }
+
+    function catalogQueue(job) {
+        catalogBusy = catalogBusy.then(job).catch(e => { catalogError = e; console.error('catalog', e); return false; });
+        return catalogBusy;
+    }
+
+    // With a time limit: a request left hanging on a bad connection must not hold
+    // up a checkout or anything else queued behind it.
+    const waitAtMost = (promise, ms) => Promise.race([promise, new Promise(res => setTimeout(res, ms))]);
+    async function catalogFetch(ms, run) {
+        const ctl = new AbortController();
+        const mine = { abort: () => ctl.abort(), startedAt: Date.now() };
+        catalogRequests.add(mine);
+        const timer = setTimeout(mine.abort, ms);
+        // Also ends when something before the request itself hangs (e.g. renewing the login).
+        const stopped = new Promise((_, rej) => ctl.signal.addEventListener('abort', () => rej(Object.assign(new Error('timeout'), { name: 'AbortError' }))));
+        try { return await Promise.race([run(ctl.signal), stopped]); }
+        catch (error) { return { data: null, error }; }
+        finally { clearTimeout(timer); catalogRequests.delete(mine); }
+    }
+    const fetchCatalogChanges = since => catalogFetch(15000, signal => sb.rpc('rpc_get_catalog_changes', { p_since: since }).abortSignal(signal));
+
+    // No answer, as opposed to the database answering with an error (those carry its error code).
+    function catalogConnectionError(error) {
+        if (!navigator.onLine) return true;
+        if (error && /^([0-9A-Z]{5}|PGRST\d+)$/.test(String(error.code || ''))) return false;
+        return isNetworkError(error) || /abort|timeout/i.test(`${error && error.name} ${error && error.message}`);
+    }
+    function retryCatalogLater(ms = CATALOG_RETRY_MS) {
+        if (!catalogRetryTimer) catalogRetryTimer = setTimeout(() => { catalogRetryTimer = null; syncCatalog(); }, ms);
+    }
+
+    // Resolves to true when the copy on this till is current.
+    function syncCatalog() {
+        if (!catalogQueuedSync) catalogQueuedSync = catalogQueue(() => { catalogQueuedSync = null; return runSync(); });
+        return catalogQueuedSync;
+    }
+    // Download everything while the till keeps working on the copy it has.
+    function loadWholeCatalog(reason) {
+        if (!catalogRefreshing) catalogRefreshing = refreshBeside(reason).catch(e => { catalogError = e; console.error('catalog', e); return false; }).finally(() => { catalogRefreshing = null; });
+        return catalogRefreshing;
+    }
+    // For announcements: a delivery or a multi-item sale is many at once, so wait
+    // a moment and fetch them together. Before the first load there is nothing to update.
+    function queueCatalogSync() {
+        if (!catalogStarted || catalogSyncTimer) return;
+        catalogSyncTimer = setTimeout(() => { catalogSyncTimer = null; syncCatalog(); }, 400);
+    }
+
+    function loadSalesRank() { // only decides the order of the cards
+        return loadProductSalesRank().then(rank => { productSalesRank = rank; }).catch(() => {});
+    }
+    // `changes`: what changed while it was downloading. The open form is compared once, at the end.
+    function useWholeCatalog(data, cursor, changes) {
+        const openStyle = products.find(p => p.id === editingProductId);
+        products = data.map(mapCatalogProduct);
+        productsViewLoc = VIEW_LOCATION_ID;
+        const during = changes ? mergeCatalogChanges(changes, false) : null;
+        followOpenStyleForm(openStyle);
+        catalogCursor = cursor;
+        catalogLoadedAt = Date.now();
+        catalogGuessed = false;
+        return during;
+    }
+
+    // Nothing usable to update from: everything waits for this one, as it always did.
+    async function runFullLoad() {
+        const salesRankP = loadSalesRank();
+        const ch = await fetchCatalogChanges(null); // the bookmark, BEFORE the download
+        const { data, error } = await catalogFetch(120000, fetchWholeCatalog);
+        if (error) {
+            catalogError = error;
+            if (catalogConnectionError(error)) retryCatalogLater();
+            return false;
+        }
+        await waitAtMost(salesRankP, 2000);
+        useWholeCatalog(data || [], ch.error ? null : ch.data.cursor);
+        renderCatalogChanges(null);
+        return true;
+    }
+
+    // The refresh of everything (timed, button, failed check). The download runs
+    // beside the queue; only putting it in place takes a turn, together with what
+    // changed since it started.
+    async function refreshBeside(reason) {
+        const startedAt = Date.now();
+        if (!(await syncCatalog())) return false;
+        if (catalogLoadedAt >= startedAt) return true; // that already downloaded everything
+        const since = catalogCursor;
+        const before = new Map(products.map(p => [p.id, catalogFingerprint(p)]));
+        const salesRankP = loadSalesRank();
+        const { data, error } = await catalogFetch(120000, fetchWholeCatalog);
+        if (!error) await waitAtMost(salesRankP, 2000);
+        return catalogQueue(async () => {
+            const ch = error || since === null || catalogCursor === null ? { error: error || true } : await fetchCatalogChanges(since);
+            if (ch.error || ch.data.full_needed || catalogCursor === null) {
+                catalogError = error || (ch.error && ch.error.message ? ch.error : null);
+                catalogLoadedAt = Math.max(catalogLoadedAt, Date.now() - CATALOG_FULL_EVERY_MS + 15 * 60 * 1000); // keep our copy, try again in 15 min
+                return false;
+            }
+            const full = new Map(data.map(mapCatalogProduct).map(p => [p.id, catalogFingerprint(p)]));
+            const during = useWholeCatalog(data, ch.data.cursor, ch.data);
+            renderCatalogChanges(null);
+            // Proof that updating works: what we had must equal the download. Products changed meanwhile are left out.
+            const ids = [...new Set([...before.keys(), ...full.keys()])].filter(id => !during.has(id) && before.get(id) !== full.get(id));
+            TRACK.track('catalog_full', { reason, products: products.length, drift: ids.length, ids: ids.slice(0, 20) }, { ms: Date.now() - startedAt });
+            return true;
+        });
+    }
+
+    async function runSync() {
+        if (!PROFILE) return false;
+        // Quiet updates must not download everything again and again while the
+        // changes function is broken. Someone's own action still does, as before.
+        const wait = !catalogForeground && products.length ? catalogLoadedAt + CATALOG_FALLBACK_MS - Date.now() : 0;
+        if (catalogCursor === null) {
+            if (wait > 0) { retryCatalogLater(wait); return false; }
+            return runFullLoad();
+        }
+        const { data, error } = await fetchCatalogChanges(catalogCursor);
+        if (error) {
+            catalogError = error;
+            if (catalogConnectionError(error)) { retryCatalogLater(); return false; }
+            if (wait > 0 && !catalogForeground) { retryCatalogLater(wait); return false; }
+            return runFullLoad();
+        }
+        if (catalogCursor === null || data.full_needed) return runFullLoad(); // null: another role signed in meanwhile
+        const changed = mergeCatalogChanges(data);
+        catalogCursor = data.cursor;
+        if (changed.size) renderCatalogChanges(changed);
+        if (catalogGuessed) settleGuessedStock(); // our totals can't be right yet
+        else checkCatalogTotals(data.totals);
+        return true;
+    }
+
+    // Stock was lowered here for a sale made offline. Once no such sale is waiting
+    // any more (accepted or refused), one refresh beside the queue puts it right.
+    function settleGuessedStock() {
+        if (offlineQueue.some(x => x.status !== 'failed') || Date.now() - catalogGuessTriedAt < 60000) return;
+        catalogGuessTriedAt = Date.now();
+        loadWholeCatalog('offline_sale');
+    }
+
+    // Swaps the changed products into `products`. Returns product id -> true when
+    // more than its stock changed on the POS card.
+    function mergeCatalogChanges(data, followForm = true) {
+        const incoming = (data.products || []).map(mapCatalogProduct);
+        const fresh = new Map(incoming.map(p => [p.id, p]));
+        const changed = new Map((data.removed || []).map(id => [id, true]));
+        incoming.forEach(p => changed.set(p.id, true));
+        if (!changed.size) return changed;
+        const openStyle = products.find(p => p.id === editingProductId);
+        // Same name: same place in the list. New or renamed: into its by-name place.
+        const next = [];
+        for (const p of products) {
+            const n = fresh.get(p.id);
+            if (n && n.name === p.name) {
+                next.push(n);
+                fresh.delete(p.id);
+                changed.set(p.id, n.base_barcode !== p.base_barcode || n.image_url !== p.image_url);
+            } else if (!changed.has(p.id)) next.push(p);
+        }
+        for (const n of fresh.values()) {
+            const at = next.findIndex(p => String(p.name).localeCompare(String(n.name), 'lt') > 0);
+            next.splice(at === -1 ? next.length : at, 0, n);
+        }
+        products = next;
+        if (followForm && changed.has(editingProductId)) followOpenStyleForm(openStyle);
+        return changed;
+    }
+
+    // Redraws what shows the catalogue after a quiet update. `changed` as returned
+    // by mergeCatalogChanges, null = everything. Must not touch what is being
+    // typed, scanned, searched or filtered. On the POS grid no card moves or
+    // disappears because of a stock change — someone may be about to tap it.
+    function renderCatalogChanges(changed) {
+        if (lastSearchResults !== null) {
+            const byId = new Map(products.map(p => [p.id, p]));
+            lastSearchResults = lastSearchResults.map(p => byId.get(p.id)).filter(Boolean);
+        }
+        if (document.getElementById('view-storage')?.classList.contains('active')) renderStorageTab();
+        if (catalogForeground) return;
+        renderCategoryFilterBar();
+        if (document.getElementById('view-inventory').classList.contains('active')) renderProductsList();
+        if (catalogViewActive()) scheduleCatalogRender(changed ? 1500 : 0);
+        if (!changed) { renderProducts(applyPosFilters(lastSearchResults !== null ? lastSearchResults : products)); return; }
+        const shown = applyPosFilters(lastSearchResults !== null ? lastSearchResults : products);
+        const shownIds = new Set(shown.map(p => p.id));
+        let missingCard = false;
+        for (const [id, cardChanged] of changed) {
+            const card = grid.querySelector(`.product-card[data-product-id="${id}"]`);
+            const p = products.find(x => x.id === id);
+            if (!card) { if (shownIds.has(id)) missingCard = true; }
+            else if (!p) card.remove();
+            else if (cardChanged) card.outerHTML = productCardHtml(p);
+            else patchProductCard(id);
+        }
+        if (missingCard || !grid.children.length) renderProducts(shown);
+    }
+
+    // The open style in Prekių valdymas was changed somewhere else. Autosave sends
+    // whatever differs between the form and `products`, so an untouched field still
+    // showing the old value would be saved straight back over that change. Bring
+    // untouched fields up to date; what the person has typed stays theirs.
+    // Photos are left alone: a photo change is several writes, and following it
+    // half-way could drop a photo being added here.
+    function followOpenStyleForm(before) {
+        const now = before && editingProductId === before.id && products.find(p => p.id === before.id);
+        if (!now) return;
+        const follow = (el, was, is, clean) => {
+            if (el && clean(el.value) === clean(was) && clean(was) !== clean(is)) el.value = is == null ? '' : is;
+        };
+        const text = v => String(v == null ? '' : v).trim();
+        [['new_base_barcode', 'base_barcode'], ['new_name', 'name'], ['new_category', 'category'], ['new_size_range', 'size_range'],
+         ['new_composition', 'composition'], ['new_description', 'description']].forEach(([id, key]) => follow(document.getElementById(id), before[key], now[key], text));
+        const sup = document.getElementById('new_supplier_id');
+        if (text(sup.value) === text(before.supplierId) && text(before.supplierId) !== text(now.supplierId)) {
+            sup.value = now.supplierId || '';
+            document.getElementById('new_supplier').value = (supplierPicker.find(s => s.id === now.supplierId) || {}).name || '';
+        }
+        const amount = v => Math.round((typeof v === 'string' ? parseMoney(v) || 0 : Number(v) || 0) * 100);
+        for (const v of now.variants) {
+            const was = before.variants.find(x => x.id === v.id);
+            const row = was && document.querySelector(`#colorBlocksContainer .size-row-existing[data-variant-id="${v.id}"]`);
+            if (!row) continue;
+            follow(row.querySelector('.sre-price-input'), was.price, v.price, amount);
+            follow(row.querySelector('.sre-cost-input'), was.costPrice, v.costPrice, amount);
+            repaintStockCells(v.id);
+        }
+        const colours = p => new Map([...p.variants.map(v => [v.colorId, { name: v.colorName, hex: v.colorHex }]), ...p.emptyColors.map(c => [c.id, c])]);
+        const is = colours(now);
+        document.querySelectorAll('#colorBlocksContainer .color-block[data-color-id]').forEach(block => {
+            const c = is.get(parseInt(block.dataset.colorId));
+            if (!c) return;
+            const nameEl = block.querySelector('.color-name-input'), hexEl = block.querySelector('.color-hex-input');
+            if (c.name !== block.dataset.origName) { follow(nameEl, block.dataset.origName, c.name, text); block.dataset.origName = c.name; }
+            if (c.hex && c.hex.toLowerCase() !== (block.dataset.origHex || '').toLowerCase()) { follow(hexEl, block.dataset.origHex, c.hex, v => text(v).toLowerCase()); block.dataset.origHex = c.hex; }
+        });
+    }
+
+    // Our copy must add up to the database's own totals. One difference can be a
+    // change made this very moment; the same again seconds later is a real gap.
+    function catalogTotals() {
+        const sum = { styles: products.length, variants: 0, price_sum: 0, quantity: 0, reserved: 0, storage: 0 };
+        for (const p of products) for (const v of p.variants) {
+            sum.variants++;
+            sum.price_sum += Math.round(Number(v.price || 0) * 100);
+            for (const id in v.stockByLocation) {
+                const s = v.stockByLocation[id];
+                sum.quantity += s.quantity || 0; sum.reserved += s.reserved || 0; sum.storage += s.storage || 0;
+            }
+        }
+        return sum;
+    }
+    function checkCatalogTotals(expected) {
+        if (!expected) return;
+        const mine = catalogTotals();
+        const off = Object.keys(mine).filter(k => mine[k] !== (k === 'price_sum' ? Math.round(Number(expected[k]) * 100) : Number(expected[k])));
+        if (!off.length) { catalogMismatches = 0; return; }
+        if (++catalogMismatches === 1) { setTimeout(syncCatalog, 3000); return; }
+        catalogMismatches = 0;
+        if (Date.now() - catalogMismatchFullAt < 3600 * 1000) return; // a full load didn't settle it: don't keep downloading
+        catalogMismatchFullAt = Date.now();
+        TRACK.track('catalog_mismatch', { off: off.join(',') });
+        loadWholeCatalog('mismatch');
+    }
+
+    // Everything that must be equal between our copy and a fresh download (refreshBeside).
+    function catalogFingerprint(p) {
+        return JSON.stringify([p.name, p.base_barcode, p.description, p.image_url, p.category, p.size_range, p.composition, p.supplierId,
+            p.isFeaturedOnline, p.featuredWebTitle, p.images, p.emptyColors, p.defaultPrice, p.defaultCost, p.variants]);
+    }
+
+    // A full download now and then as a safety net: first use of the day, then
+    // every 4 hours. Only while someone is using the till, and never in the middle
+    // of a sale, an open window or a style being edited.
+    function maybeFullRefresh() {
+        if (!PROFILE || !catalogLoadedAt || catalogRefreshing || !navigator.onLine || document.visibilityState === 'hidden') return;
+        const now = Date.now();
+        const newDay = new Date(catalogLoadedAt).toDateString() !== new Date(now).toDateString();
+        if (!newDay && now - catalogLoadedAt < CATALOG_FULL_EVERY_MS) return;
+        if (now - lastUserActivityAt > 5 * 60 * 1000) return;
+        if (cart.length || document.querySelector('.modal-overlay.active')) return;
+        if (document.getElementById('view-inventory').classList.contains('active') && !document.getElementById('invFormFields').classList.contains('hidden')) return;
+        loadWholeCatalog(newDay ? 'new_day' : 'timed');
+    }
+    ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { lastUserActivityAt = Date.now(); }, { capture: true, passive: true }));
+    setInterval(maybeFullRefresh, 60 * 1000);
 
     // QA-AUDIT FIX: stock shown anywhere in the POS grid/variant picker must
     // be "available" (DB stock minus what's already sitting in this cart for
@@ -5754,7 +6113,10 @@
             grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><i class="fas fa-shirt"></i>${t('pos.no_products')}${hiddenHint}</div>`;
             return;
         }
-        grid.innerHTML = items.map(p => {
+        grid.innerHTML = items.map(productCardHtml).join('');
+    }
+
+    function productCardHtml(p) {
             const meta = computeProductCardMeta(p);
             // Same optional, click-to-reveal hint as a cart line (see
             // productStorageSiblings() below) — appears on any product
@@ -5775,7 +6137,6 @@
                     <p><span>${p.base_barcode || t('pos.no_barcode')}</span><span class="stock-pill ${meta.pillClass}">${meta.pillText}</span></p>
                 </div>
             </div>`;
-        }).join('');
     }
 
     // A stock/storage change from realtime never adds, removes, or
@@ -7343,6 +7704,7 @@
                 }
             }
         }
+        catalogGuessed = true; // these numbers are a guess, not the database's: see settleGuessedStock()
         lastSearchResults = null;
         renderProducts(applyPosFilters(products));
         if (document.getElementById('view-inventory').classList.contains('active')) renderProductsList();
@@ -7517,7 +7879,7 @@
             await loadInventory();
             toast(manual ? t('offline.sync_success_toast') : t('offline.item_synced_toast'), 'success');
         }
-        if (reviewCount > 0) toast(t('offline.sync_partial_toast'), 'warn');
+        if (reviewCount > 0) { toast(t('offline.sync_partial_toast'), 'warn'); queueCatalogSync(); } // refused: our lowered stock is wrong
 
         syncInFlight = false;
     }
@@ -13855,7 +14217,6 @@
     let pendingInventoryPatches = [];
     let inventoryPatchTimer = null;
 
-    var newVariantReloadTimer = null;
     function applyInventoryRealtimePatch(row) {
         for (const prod of products) {
             for (const v of prod.variants) {
@@ -13873,7 +14234,7 @@
                 // via the reported "shows not available in storage right
                 // after moving it there" bug. Now carries storage_quantity
                 // through on every patch, same as quantity/reserved_quantity.
-                v.stockByLocation[row.location_id] = { quantity: row.quantity, reserved: row.reserved_quantity, storage: row.storage_quantity || 0 };
+                v.stockByLocation[row.location_id] = { quantity: row.quantity, reserved: row.reserved_quantity, storage: row.storage_quantity || 0, threshold: row.safety_stock_threshold };
                 if (row.location_id === VIEW_LOCATION_ID) {
                     v.stock = row.quantity;
                     v.reserved = row.reserved_quantity;
@@ -13885,11 +14246,9 @@
                 return prod.id;
             }
         }
-        // Variant not found locally (a brand-new product added on another
-        // device mid-shift): reload the catalogue shortly so it's known and
-        // sellable here (debounced, so a whole delivery = one reload).
-        if (newVariantReloadTimer) clearTimeout(newVariantReloadTimer);
-        newVariantReloadTimer = setTimeout(() => { newVariantReloadTimer = null; loadInventory().catch(() => {}); }, 3000);
+        // Variant not found locally (a brand-new product added on another device
+        // mid-shift): fetch it quietly, without clearing a scan or search in progress.
+        queueCatalogSync();
         return null;
     }
 
@@ -13962,6 +14321,9 @@
             .on('postgres_changes', { event: '*', schema: 'public', table: 'inventory', filter: `location_id=eq.${DEVICE_LOCATION_ID}` }, (payload) => {
                 if (payload.new && typeof payload.new.variant_id !== 'undefined') queueInventoryPatch(payload.new);
             })
+            // Any catalogue change anywhere (either shop, till, phone, nightly job): product ids only.
+            // INSERT only — the nightly clean-up of this log sends DELETEs.
+            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'catalog_changes' }, queueCatalogSync)
             .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => {
                 if (document.getElementById('view-dailysales').classList.contains('active') && dailySalesCurrentDate === todayDateStr()) {
                     loadDailySalesDay(dailySalesCurrentDate, true);
@@ -13974,6 +14336,8 @@
         ch.subscribe((status) => {
                 // A channel we replaced or removed on purpose — not a drop.
                 if (ch !== realtimeChannel) return;
+                // Announcements sent while not connected are never repeated: catch up.
+                if (status === 'SUBSCRIBED') queueCatalogSync();
                 // Self-healing: reconnect with a short backoff instead of
                 // sitting on a dead socket for the rest of the shift. A
                 // till running all day is exactly the device most likely
@@ -14015,8 +14379,11 @@
         const quickWake = hiddenMs !== null && hiddenMs < QUICK_WAKE_MS
             && realtimeChannel && realtimeChannel.state === 'joined';
         if (!quickWake) {
+            // A download cut off by the sleep must not hold up the fresh one.
+            catalogRequests.forEach(r => { if (Date.now() - r.startedAt > 30000) r.abort(); });
             subscribeRealtime();
             if (document.getElementById('view-pos').classList.contains('active')) loadInventory();
+            else queueCatalogSync();
         }
         refreshRequestBadge();
         if (document.getElementById('view-requests').classList.contains('active')) loadRequests();
