@@ -18005,7 +18005,14 @@ ${qrBlock}${field(skuT.g, qrColX, skuT.y)}${field(colourT.g, qrColX, colourT.y)}
             h = (19 * a + b - d - g + 15) % 30, i = c >> 2, k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), n = h + l - 7 * m + 114;
         return webAdd(`${y}-${String(Math.floor(n / 31)).padStart(2, '0')}-${String(n % 31 + 1).padStart(2, '0')}`, 1);
     }
-    const webHoliday = iso => WEB_HOLIDAYS[iso.slice(5)] || (iso === webEasterMonday(+iso.slice(0, 4)) ? 'Antroji Velykų diena' : '');
+    function webHoliday(iso) {
+        if (WEB_HOLIDAYS[iso.slice(5)]) return WEB_HOLIDAYS[iso.slice(5)];
+        const em = webEasterMonday(+iso.slice(0, 4));
+        if (iso === em) return 'Antroji Velykų diena';
+        if (webAdd(iso, 1) === em) return 'Velykos';
+        if (webDow(iso) === 0 && +iso.slice(8) <= 7) return { '05': 'Motinos diena', '06': 'Tėvo diena' }[iso.slice(5, 7)] || '';
+        return '';
+    }
     const webClosureOn = (code, iso) => web.closures.find(c => c.code === code && c.from <= iso && iso < c.reopen);
     const webSpecial = (code, iso) => web.days.find(d => d.code === code && d.day === iso);
     function webHoursOn(code, iso) {
@@ -18078,11 +18085,22 @@ ${qrBlock}${field(skuT.g, qrColX, skuT.y)}${field(colourT.g, qrColX, colourT.y)}
     }
     // Google hours are changed by hand; the reminder is shared by both admins.
     async function webRemindGoogle(text) {
-        const all = [web.set.google_todo, text].filter(Boolean).join('; ').slice(-300);
+        const cur = await sb.from('site_settings').select('google_todo').eq('id', 1).maybeSingle(); // the other admin may have added one
+        if (!web) return;
+        const all = [cur.data ? cur.data.google_todo : web.set.google_todo, text].filter(Boolean).join('; ').slice(-300);
         const { error } = await sb.from('site_settings').update({ google_todo: all }).eq('id', 1);
         if (!error && web) { web.set.google_todo = all; webRender(); }
     }
-    function webGoogleDone() { webSave(() => sb.from('site_settings').update({ google_todo: null }).eq('id', 1), () => { web.set.google_todo = null; }); }
+    async function webGoogleDone() {
+        // Clears only the text this admin saw; anything added meanwhile stays and is shown.
+        const seen = web.set.google_todo; let left = null;
+        await webSave(async () => {
+            const r = await sb.from('site_settings').update({ google_todo: null }).eq('id', 1).eq('google_todo', seen);
+            if (r.error) return r;
+            const c = await sb.from('site_settings').select('google_todo').eq('id', 1).maybeSingle();
+            left = c.data ? c.data.google_todo : null;
+        }, () => { web.set.google_todo = left; });
+    }
 
     const webChip = (call, label, on) => `<button type="button" class="web-chip" aria-pressed="${!!on}" onclick="${call}">${label}</button>`;
     const webBtn = (call, icon, label, off, ghost) => `<button type="button" class="btn ${ghost ? 'btn-ghost' : 'btn-primary'}" onclick="${call}"${off || web.busy ? ' disabled' : ''}><i class="fas ${icon}"></i> ${label}</button>`;
@@ -18113,8 +18131,8 @@ ${qrBlock}${field(skuT.g, qrColX, skuT.y)}${field(colourT.g, qrColX, colourT.y)}
         ${changed ? `<div class="web-act" style="margin-top:16px;">${webBtn('webSaveWeek()', 'fa-check', t('web.save'))}${webBtn('webResetWeek()', 'fa-rotate-left', t('web.cancel'), false, true)}</div>` : ''}</section>
         <section class="web-card"><div class="web-head" style="margin:0;"><div><h2>${t('web.closure')}</h2><p class="muted web-small" style="margin-bottom:0;">${t('web.closure_hint')}</p></div>${c ? '' : webBtn('webClosureNew()', 'fa-plus', t('web.closure_add'), false, true)}</div>
         ${c ? `<div class="web-ed" style="margin-top:14px;"><div class="web-chips">${WEB_SHOPS.map(s => webChip(`webCe('code','${s[0]}')`, s[1], c.code === s[0])).join('')}${webChip("webCe('code','ALL')", t('web.both'), c.code === 'ALL')}</div>
-        <div class="web-chips"><div><label for="webCf">${t('web.closed_from')}</label><input type="date" class="form-input" id="webCf" min="${vilniusDate()}" value="${c.from}" onchange="webCe('from',this.value)"></div><div><label for="webCr">${t('web.reopens')}</label><input type="date" class="form-input" id="webCr" min="${c.from ? webAdd(c.from, 1) : ''}" value="${c.reopen}" onchange="webCe('reopen',this.value)"></div></div>
-        <div class="web-act">${webBtn('webSaveClosure()', 'fa-check', t('web.save'), !(c.from && c.reopen > c.from && c.from >= vilniusDate()))}${webBtn('webCeCancel()', 'fa-xmark', t('web.cancel'), false, true)}</div></div>` : ''}</section>`;
+        <div class="web-chips"><div><label for="webCf">${t('web.closed_from')}</label><input type="date" class="form-input" id="webCf" min="${vilniusDate()}" value="${c.from}" onchange="webCe('from',this.value)"></div><div><label for="webCr">${t('web.reopens')}</label><input type="date" class="form-input" id="webCr" min="${webAdd(vilniusDate(), 1)}" value="${c.reopen}" onchange="webCe('reopen',this.value)"></div></div>
+        <div class="web-act" id="webCeFoot">${webClosureFoot()}</div></div>` : ''}</section>`;
     }
     function webWeek(code, i, end, v) {
         const w = web.draft[code].week, h = w[i];
@@ -18126,15 +18144,11 @@ ${qrBlock}${field(skuT.g, qrColX, skuT.y)}${field(colourT.g, qrColX, colourT.y)}
     async function webSaveWeek() {
         const changed = WEB_SHOPS.map(s => s[0]).filter(c => !webSame(web.draft[c].week, web.hours[c].week));
         const next = {}; changed.forEach(c => { next[c] = JSON.parse(JSON.stringify(web.draft[c].week)); });
-        const ok = await webSave(async () => {
-            for (const c of changed) {
-                const row = {};
+        const ok = await webSave(() => sb.from('site_hours').upsert(changed.map(c => {
+                const row = { store_id: web.storeId[c] };
                 WEB_DAYPARTS.forEach((p, i) => { row[p[1] + '_opens'] = next[c][i] ? webClock(next[c][i][0]) : null; row[p[1] + '_closes'] = next[c][i] ? webClock(next[c][i][1]) : null; });
-                const r = await sb.from('site_hours').update(row).eq('store_id', web.storeId[c]);
-                if (r.error) return r;
-                web.hours[c].week = next[c];
-            }
-        }, () => {});
+                return row;
+            }), { onConflict: 'store_id' }), () => { changed.forEach(c => { web.hours[c].week = next[c]; }); });
         if (ok) webRemindGoogle(changed.map(c => webShopName(c) + ' ' + WEB_DAYPARTS.map((p, i) => p[0] + ' ' + webRangeUi(next[c][i])).join(', ')).join('; '));
     }
 
@@ -18155,7 +18169,7 @@ ${qrBlock}${field(skuT.g, qrColX, skuT.y)}${field(colourT.g, qrColX, colourT.y)}
         const e = web.ed;
         if (k === 'day') { e.day = v; e.other = false; }
         else if (k === 'other') { e.other = true; e.day = ''; }
-        else if (k === 'date') e.day = v;
+        else if (k === 'date') { e.day = v; document.getElementById('webEdFoot').innerHTML = webEditorFoot(); return; } // see webEditorFoot
         else if (k === 'code') e.code = v;
         else if (k === 'preset') { e.hours = [...WEB_PRESETS[v]]; e.custom = false; }
         else if (k === 'closed') { e.hours = null; e.custom = false; }
@@ -18165,9 +18179,10 @@ ${qrBlock}${field(skuT.g, qrColX, skuT.y)}${field(colourT.g, qrColX, colourT.y)}
         webRender();
     }
     function webEdCancel() { web.ed = null; webRender(); }
-    function webEditorHtml() {
-        const e = web.ed; if (!e) return '';
-        const today = vilniusDate(), tom = webAdd(today, 1), codes = webCodes(e.code), hol = e.day && webHoliday(e.day);
+    // The part under the fields. Redrawn alone while a date is typed: replacing the
+    // date field after its first key would drop the focus and save a wrong date.
+    function webEditorFoot() {
+        const e = web.ed, today = vilniusDate(), codes = webCodes(e.code), hol = e.day && webHoliday(e.day);
         const past = e.day && e.day < today, ready = !!e.day && !past && e.hours !== undefined;
         let warn = '';
         if (e.day && !past) {
@@ -18176,14 +18191,19 @@ ${qrBlock}${field(skuT.g, qrColX, skuT.y)}${field(colourT.g, qrColX, colourT.y)}
             else if (webDow(e.day) === 0 && e.hours) warn = t('web.warn_sunday');
             else if (codes.some(c => webSpecial(c, e.day))) warn = t('web.warn_exists');
         }
+        return `${ready ? `<div class="web-pv">${codes.map(c => `<div>${webShopName(c)}: <s>${webRangeUi(webHoursOn(c, e.day))}</s> → <b>${webRangeUi(e.hours)}</b></div>`).join('')}<div class="muted">${webCap(webDateUi(e.day))}, ${webDowUi(e.day)}. ${webAdd(e.day, -7) <= today ? t('web.visible_soon') : tillFmt('web.visible_from', { date: webDateUi(webAdd(e.day, -7)) })}</div></div>` : ''}
+        ${past ? `<div class="web-msg bad">${t('web.err_past')}</div>` : warn ? `<div class="web-msg">${escapeHtml(warn)}</div>` : ''}
+        <div class="web-act">${webBtn('webSaveDay()', 'fa-check', hol && e.hours ? t('web.save_open') : t('web.save'), !ready)}${webBtn('webEdCancel()', 'fa-xmark', t('web.cancel'), false, true)}</div>`;
+    }
+    function webEditorHtml() {
+        const e = web.ed; if (!e) return '';
+        const today = vilniusDate(), tom = webAdd(today, 1);
         return `<div class="web-ed">
         <div><div class="lbl">${t('web.day')}</div><div class="web-chips">${webChip(`webEd('day','${today}')`, t('web.today'), !e.other && e.day === today)}${webChip(`webEd('day','${tom}')`, t('web.tomorrow'), !e.other && e.day === tom)}${webChip("webEd('other')", t('web.other_date'), e.other)}${e.other ? `<input type="date" class="form-input" aria-label="${t('web.day')}" min="${today}" value="${e.day}" onchange="webEd('date',this.value)">` : ''}</div></div>
         <div><div class="lbl">${t('web.shop')}</div><div class="web-chips">${webChip("webEd('code','ALL')", t('web.both'), e.code === 'ALL')}${WEB_SHOPS.map(s => webChip(`webEd('code','${s[0]}')`, s[1], e.code === s[0])).join('')}</div></div>
         <div><div class="lbl">${t('web.time')}</div><div class="web-chips">${WEB_PRESETS.map((p, i) => webChip(`webEd('preset',${i})`, p[0] / 60 + '–' + p[1] / 60, !e.custom && webSame(e.hours, p))).join('')}${webChip("webEd('closed')", t('web.closed'), e.hours === null)}${webChip("webEd('custom')", t('web.other_time'), e.custom)}</div>
         ${e.custom ? `<div class="web-chips" style="margin-top:8px;"><select class="form-input" aria-label="${t('web.from')}" onchange="webEd('from',this.value)">${webTimes(e.hours[0], 360)}</select>–<select class="form-input" aria-label="${t('web.to')}" onchange="webEd('to',this.value)">${webTimes(e.hours[1], e.hours[0] + 30)}</select></div>` : ''}</div>
-        ${ready ? `<div class="web-pv">${codes.map(c => `<div>${webShopName(c)}: <s>${webRangeUi(webHoursOn(c, e.day))}</s> → <b>${webRangeUi(e.hours)}</b></div>`).join('')}<div class="muted">${webCap(webDateUi(e.day))}, ${webDowUi(e.day)}. ${webAdd(e.day, -7) <= today ? t('web.visible_soon') : tillFmt('web.visible_from', { date: webDateUi(webAdd(e.day, -7)) })}</div></div>` : ''}
-        ${past ? `<div class="web-msg bad">${t('web.err_past')}</div>` : warn ? `<div class="web-msg">${escapeHtml(warn)}</div>` : ''}
-        <div class="web-act">${webBtn('webSaveDay()', 'fa-check', hol && e.hours ? t('web.save_open') : t('web.save'), !ready)}${webBtn('webEdCancel()', 'fa-xmark', t('web.cancel'), false, true)}</div></div>`;
+        <div id="webEdFoot" style="display:grid;gap:14px;">${webEditorFoot()}</div></div>`;
     }
     async function webSaveDay() {
         const e = { ...web.ed }, codes = webCodes(e.code);
@@ -18211,6 +18231,7 @@ ${qrBlock}${field(skuT.g, qrColX, skuT.y)}${field(colourT.g, qrColX, colourT.y)}
         for (let i = 0, n = 0; i < 200 && n < 4; i++) {
             const d = webAdd(today, i), name = webHoliday(d);
             if (!name || web.days.some(x => x.day === d)) continue;
+            if (webDow(d) === 0 && !WEB_SHOPS.some(s => web.hours[s[0]].week[2])) continue; // closed on Sundays anyway
             n++;
             rows.push([d, `<div class="txt"><b>${webCap(webDateUi(d))}, ${webDowUi(d)}</b><span class="muted">${name}: ${t('web.closed').toLowerCase()}</span></div><span class="web-tag">${t('web.auto_tag')}</span><button type="button" class="btn btn-ghost" onclick="webEdit('${d}')">${t('web.edit')}</button>`]);
         }
@@ -18219,7 +18240,15 @@ ${qrBlock}${field(skuT.g, qrColX, skuT.y)}${field(colourT.g, qrColX, colourT.y)}
 
     /* Longer closures */
     function webClosureNew() { const d = vilniusDate(); web.ce = { code: 'SESK', from: d, reopen: webAdd(d, 7) }; webRender(); }
-    function webCe(k, v) { web.ce[k] = v; if (k === 'from' && v && web.ce.reopen <= v) web.ce.reopen = webAdd(v, 1); webRender(); }
+    function webClosureFoot() {
+        const c = web.ce, off = !(c.from && c.reopen > c.from && c.from >= vilniusDate());
+        return webBtn('webSaveClosure()', 'fa-check', t('web.save'), off) + webBtn('webCeCancel()', 'fa-xmark', t('web.cancel'), false, true);
+    }
+    function webCe(k, v) {
+        web.ce[k] = v;
+        if (k === 'code') { webRender(); return; }
+        document.getElementById('webCeFoot').innerHTML = webClosureFoot(); // dates: leave the fields alone while typing
+    }
     function webCeCancel() { web.ce = null; webRender(); }
     async function webSaveClosure() {
         const c = { ...web.ce }, codes = webCodes(c.code); let made = [];
@@ -18301,14 +18330,8 @@ ${qrBlock}${field(skuT.g, qrColX, skuT.y)}${field(colourT.g, qrColX, colourT.y)}
     async function webSavePhones() {
         const next = Object.fromEntries(WEB_SHOPS.map(s => [s[0], web.draft[s[0]].phone.trim()]));
         if (Object.values(next).some(p => p && !/^\+?[0-9 ()-]{5,20}$/.test(p))) { toast(t('web.phone_bad'), 'warn'); return; }
-        await webSave(async () => {
-            for (const c of Object.keys(next)) {
-                if (next[c] === web.hours[c].phone) continue;
-                const r = await sb.from('site_hours').update({ phone: next[c] || null }).eq('store_id', web.storeId[c]);
-                if (r.error) return r;
-                web.hours[c].phone = next[c];
-            }
-        }, () => {});
+        await webSave(() => sb.from('site_hours').upsert(Object.keys(next).map(c => ({ store_id: web.storeId[c], phone: next[c] || null })), { onConflict: 'store_id' }),
+            () => { Object.keys(next).forEach(c => { web.hours[c].phone = next[c]; }); });
     }
 
     /* ---------- Preview: always in Lithuanian, as customers see it ---------- */
