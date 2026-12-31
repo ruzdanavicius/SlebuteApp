@@ -1296,6 +1296,47 @@
             .product-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
             .header-row h1 { font-size: 1.2rem; }
         }
+
+        /* WEBSITE ADMIN (Svetainė) — every rule is scoped to .web-* so no other screen changes */
+        .web-scroll { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 40px; }
+        .web-act, .web-chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+        .web-tabs { margin-bottom: 18px; }
+        .web-chip { border: 1px solid rgba(36,22,30,0.14); background: var(--card-bg); color: var(--text-primary); border-radius: 22px; min-height: 44px; padding: 8px 16px; font: inherit; font-weight: 600; font-size: 0.88rem; cursor: pointer; }
+        .web-chip:hover { border-color: var(--accent-color); }
+        .web-chip[aria-pressed="true"] { background: var(--accent-color); border-color: var(--accent-color); color: #fff; }
+        .web-cols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 22px; align-items: start; max-width: 1180px; }
+        .web-stack { display: grid; gap: 16px; min-width: 0; }
+        .web-card { background: var(--card-bg); border: var(--glass-border); border-radius: 16px; padding: 20px; min-width: 0; }
+        .web-card h2, .web-card h3, .web-site h3 { font-family: 'Fraunces', serif; font-weight: 600; margin: 0; }
+        .web-card h2 { font-size: 1.2rem; } .web-card h3, .web-site h3 { font-size: 1.02rem; }
+        .web-card.note { background: var(--warning-bg); }
+        .web-card .btn, #view-website .header-row .btn { min-height: 44px; text-decoration: none; }
+        .web-head { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .web-small { font-size: 0.82rem; margin: 4px 0 12px; }
+        .web-row { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 10px 0; border-top: var(--glass-border); }
+        .web-row > .txt { flex: 1 1 190px; min-width: 0; } .web-row b { display: block; font-weight: 600; } .web-row .muted { font-size: 0.82rem; }
+        .web-row > .form-input { flex: 1 1 170px; width: auto; }
+        .web-row img, .web-noimg { width: 44px; height: 56px; object-fit: cover; border-radius: 8px; background: var(--input-bg); }
+        .web-tag { font-size: 0.76rem; font-weight: 600; border-radius: 12px; padding: 3px 10px; background: var(--card-bg-raised); color: #6E5D69; }
+        .web-tag.ok { background: var(--success-tint); color: #3B674B; } .web-tag.bad { background: var(--danger-tint); color: var(--danger-color); }
+        .web-ico { width: 44px; height: 44px; border: none; background: none; border-radius: 10px; color: var(--text-secondary); cursor: pointer; font-size: 1rem; }
+        .web-ico:hover { background: var(--card-bg-raised); color: var(--accent-color); }
+        .web-ed { background: var(--card-bg-raised); border-radius: 14px; padding: 16px; margin: 6px 0 14px; display: grid; gap: 14px; }
+        .web-ed .lbl, .web-card label { font-size: 0.82rem; font-weight: 600; display: block; margin-bottom: 6px; }
+        .web-ed .form-input, .web-wk .form-input { width: auto; max-width: 100%; min-height: 44px; background: #fff; font-size: 1rem; }
+        .web-pv { background: #fff; border-radius: 10px; padding: 12px 14px; font-size: 0.9rem; } .web-pv s { color: var(--text-secondary); } .web-pv s, .web-pv b { white-space: nowrap; }
+        .web-msg { border-radius: 10px; padding: 10px 14px; font-size: 0.9rem; background: var(--warning-bg); color: #79500F; } .web-msg.bad { background: var(--danger-tint); color: var(--danger-color); }
+        .web-wk { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; }
+        .web-wk .r { display: grid; grid-template-columns: 36px minmax(0,1fr) 10px minmax(0,1fr); gap: 6px; align-items: center; margin-top: 8px; font-size: 0.9rem; } .web-wk .r .form-input { width: 100%; padding: 8px; }
+        .web-figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 10px; margin-bottom: 14px; }
+        .web-fig { text-align: left; border: 1px solid rgba(36,22,30,0.12); background: var(--card-bg); color: var(--text-primary); border-radius: 14px; padding: 12px 14px; font: inherit; font-size: 0.82rem; line-height: 1.3; cursor: pointer; }
+        .web-fig strong { display: block; font: 600 1.7rem/1.15 'Fraunces', serif; } .web-fig[aria-pressed="true"] { border-color: var(--accent-color); background: var(--accent-tint); }
+        .web-site { background: #fff; border: var(--glass-border); border-radius: 20px; overflow: hidden; font-size: 0.9rem; }
+        .web-site .bar { background: var(--accent-color); color: #fff; padding: 11px 16px; font-weight: 500; overflow-wrap: anywhere; } .web-site .in { padding: 16px 18px; display: grid; gap: 18px; }
+        .web-pill { display: inline-block; margin: 8px 0; padding: 5px 12px; border-radius: 14px; background: var(--card-bg-raised); font-size: 0.82rem; font-weight: 500; } .web-pill.on { background: var(--success-tint); color: #3B674B; }
+        .web-site dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 16px; margin: 0; } .web-site dt { color: var(--text-secondary); } .web-site dd { margin: 0; } .web-site .td { font-weight: 700; color: var(--text-primary); }
+        @media (max-width: 1000px) { .web-cols { grid-template-columns: minmax(0, 1fr); } }
+        @media (max-width: 600px) { .web-card { padding: 16px 14px; } .web-ed { padding: 14px 12px; } .web-ed .web-act .btn { flex: 1 1 auto; justify-content: center; } }
     </style>
 </head>
 <body>
@@ -1356,6 +1397,8 @@
                 <span class="conn-dot" id="connDot"></span>
                 <span class="nav-badge hidden" id="offlineBadge">0</span>
             </div>
+            <!-- Admin only. Holds "My PIN" too, so an admin no longer needs the key icon below (managers still get it). -->
+            <div class="nav-btn" id="navWebsite" data-view="website" style="display:none" onclick="switchView('website')" title="Website" data-i18n-title="web.title"><i class="fas fa-globe"></i></div>
             <div class="nav-btn" id="navOverridePin" style="display:none" onclick="openSetOverridePinModal()" data-i18n-title="setpin.title" title="My PIN"><i class="fas fa-key"></i></div>
             <!-- Hidden by default; updateDeviceBadge() shows it to managers/admins only. -->
             <div class="nav-btn hidden" id="navDevices" onclick="openDevicesModal()" data-i18n-title="dev.title" title="Devices">
@@ -1725,6 +1768,27 @@
                     <div class="cat-empty hidden" id="catEmpty" data-i18n="cat.empty">Nothing found. Try a shorter word or clear the search.</div>
                 </div>
               </div>
+            </div>
+
+            <!-- WEBSITE (Svetainė) — admin only. Edits what slebute.lt shows; see the WEBSITE ADMIN section in the script. -->
+            <div id="view-website" class="view-section">
+                <div class="header-row">
+                    <h1 data-i18n="web.title">Website</h1>
+                    <div class="web-act">
+                        <a class="btn btn-ghost" href="https://slebute.lt/" target="_blank" rel="noopener"><i class="fas fa-arrow-up-right-from-square"></i> <span data-i18n="web.open_site">Open website</span></a>
+                        <button type="button" class="btn btn-ghost" onclick="openSetOverridePinModal()"><i class="fas fa-key"></i> <span data-i18n="setpin.title">My PIN</span></button>
+                    </div>
+                </div>
+                <div class="web-scroll">
+                    <div class="web-chips web-tabs" id="webTabs"></div>
+                    <div class="web-cols">
+                        <div class="web-stack" id="webBody"></div>
+                        <aside>
+                            <p class="muted web-small" data-i18n="web.preview">What customers see</p>
+                            <div class="web-site" id="webSite"></div>
+                        </aside>
+                    </div>
+                </div>
             </div>
 
             <div id="view-suppliers" class="view-section">
@@ -2689,6 +2753,94 @@
             'discount.override_bad_pin': "That PIN wasn't accepted.", 'discount.override_pin_bad_format': 'Enter the 4–6 digit PIN.',
             'discount.override_approved': 'Discount approved.', 'discount.override_needed': 'This discount needs admin/manager approval.',
             'discount.override_offline': 'Discounts over 25% need a connection so a manager can approve.',
+            // WEBSITE ADMIN (Svetainė)
+            'web.title': "Website",
+            'web.open_site': "Open website",
+            'web.preview': "What customers see",
+            'web.loading': "Loading...",
+            'web.load_failed': "Could not load the website settings.",
+            'web.retry': "Try again",
+            'web.offline': "No connection. Changes can’t be saved now.",
+            'web.save_failed': "Not saved.",
+            'web.saved': "Saved",
+            'web.deleted': "Deleted",
+            'web.save': "Save",
+            'web.cancel': "Cancel",
+            'web.edit': "Change",
+            'web.delete': "Delete",
+            'web.tab_hours': "Opening hours",
+            'web.tab_products': "Products on the website",
+            'web.tab_notice': "Notice and phones",
+            'web.google_title': "Update Google Maps too",
+            'web.google_text': "Google hours are changed separately:",
+            'web.google_open': "Open Google",
+            'web.google_done': "Updated",
+            'web.upcoming': "Coming up",
+            'web.special_day': "Special day",
+            'web.special_tag': "Special day",
+            'web.auto_tag': "Automatic",
+            'web.closure_tag': "Closure",
+            'web.closed_until': "Closed until",
+            'web.weekly': "Weekly hours",
+            'web.weekly_hint': "Closed on public holidays automatically.",
+            'web.closed': "Closed",
+            'web.from': "from",
+            'web.to': "until",
+            'web.closure': "Longer closure",
+            'web.closure_hint': "Renovation, holidays, stocktaking",
+            'web.closure_add': "Closure",
+            'web.closed_from': "Closed from",
+            'web.reopens': "Opens again",
+            'web.both': "Both shops",
+            'web.day': "Day",
+            'web.shop': "Shop",
+            'web.time': "Time",
+            'web.today': "Today",
+            'web.tomorrow': "Tomorrow",
+            'web.other_date': "Other date",
+            'web.other_time': "Other time",
+            'web.visible_soon': "Customers will see it in a minute or two.",
+            'web.visible_from': "Shown on the website from {date}",
+            'web.err_past': "This date has passed.",
+            'web.warn_closure': "The shop is closed at that time, so these hours won’t be shown.",
+            'web.warn_holiday': "This is a public holiday ({name}). The website will say you are open.",
+            'web.warn_sunday': "This is a Sunday. Will you really be open?",
+            'web.warn_exists': "This day already has an entry; it will be replaced.",
+            'web.save_open': "Save: we are open",
+            'web.confirm_day': "Delete the special hours for {date}? The website will show the usual ones.",
+            'web.confirm_closure': "Delete this closure ({shop})? The website will show the shop as open again.",
+            'web.back_to_usual': "back to usual hours",
+            'web.items_title': "Products that can be shown: {n}",
+            'web.items_hint': "The website shows 12 of them each day.",
+            'web.f_low': "Nearly gone (1–2 pcs)",
+            'web.f_none': "None left in the shops",
+            'web.f_title': "No website title",
+            'web.f_comp': "No composition",
+            'web.hide': "Don’t show",
+            'web.hidden': "No longer on the website",
+            'web.enter_text': "Enter some text",
+            'web.title_ph': "e.g. Midi dress",
+            'web.comp_ph': "e.g. 95% viscose, 5% elastane",
+            'web.all_good': "All good here.",
+            'web.new_due': "Time to add something new",
+            'web.new_ok': "New items",
+            'web.new_text': "The last “Naujiena” badge disappears on {date} unless you tick new products.",
+            'web.new_gone': "The last “Naujiena” badge disappeared on {date}.",
+            'web.notice': "Notice at the top of the website",
+            'web.notice_live': "Shown now",
+            'web.notice_off': "Not shown",
+            'web.notice_hint': "Disappears by itself after the end date.",
+            'web.notice_text': "Text (up to 120 characters)",
+            'web.notice_until': "Show until (inclusive)",
+            'web.notice_show': "Show on the website",
+            'web.notice_update': "Update",
+            'web.notice_remove': "Remove now",
+            'web.notice_saved': "On the website in a minute or two",
+            'web.notice_removed': "Removed",
+            'web.notice_missing': "Enter the text and a future end date",
+            'web.phones': "Shop phones",
+            'web.phones_hint': "An empty field is not shown on the website.",
+            'web.phone_bad': "Check the phone number",
             'setpin.title': 'My PIN', 'setpin.hint': "Your personal 4–6 digit PIN. You'll be able to log in with it.",
             'setpin.new_label': 'New PIN (4–6 digits)', 'setpin.save': 'Save PIN', 'setpin.saved': 'PIN saved.', 'setpin.bad_format': 'PIN must be 4–6 digits.',
             'setpin.already_set': 'You already have a PIN — enter a new one to change it.', 'setpin.not_set': "You don't have a PIN set yet.",
@@ -3216,6 +3368,94 @@
             'discount.override_bad_pin': 'PIN nepriimtas.', 'discount.override_pin_bad_format': 'Įveskite 4–6 skaitmenų PIN.',
             'discount.override_approved': 'Nuolaida patvirtinta.', 'discount.override_needed': 'Šiai nuolaidai reikia administratoriaus/vadovo patvirtinimo.',
             'discount.override_offline': 'Nuolaidoms virš 25% reikia ryšio, kad vadovas galėtų patvirtinti.',
+            // WEBSITE ADMIN (Svetainė)
+            'web.title': "Svetainė",
+            'web.open_site': "Atidaryti svetainę",
+            'web.preview': "Ką mato pirkėjai",
+            'web.loading': "Kraunama...",
+            'web.load_failed': "Nepavyko įkelti svetainės nustatymų.",
+            'web.retry': "Bandyti dar kartą",
+            'web.offline': "Nėra ryšio. Dabar pakeitimų išsaugoti negalima.",
+            'web.save_failed': "Nepavyko išsaugoti.",
+            'web.saved': "Išsaugota",
+            'web.deleted': "Ištrinta",
+            'web.save': "Išsaugoti",
+            'web.cancel': "Atšaukti",
+            'web.edit': "Keisti",
+            'web.delete': "Ištrinti",
+            'web.tab_hours': "Darbo laikas",
+            'web.tab_products': "Prekės svetainėje",
+            'web.tab_notice': "Skelbimas ir telefonai",
+            'web.google_title': "Atnaujinkite ir Google Maps",
+            'web.google_text': "Google laikas keičiamas atskirai:",
+            'web.google_open': "Atidaryti Google",
+            'web.google_done': "Atnaujinta",
+            'web.upcoming': "Artimiausios dienos",
+            'web.special_day': "Speciali diena",
+            'web.special_tag': "Speciali diena",
+            'web.auto_tag': "Automatiškai",
+            'web.closure_tag': "Uždarymas",
+            'web.closed_until': "Uždaryta iki",
+            'web.weekly': "Savaitės laikas",
+            'web.weekly_hint': "Šventėmis nedirbame automatiškai.",
+            'web.closed': "Nedirbame",
+            'web.from': "nuo",
+            'web.to': "iki",
+            'web.closure': "Ilgesnis uždarymas",
+            'web.closure_hint': "Remontas, atostogos, inventorizacija",
+            'web.closure_add': "Uždarymas",
+            'web.closed_from': "Uždaryta nuo",
+            'web.reopens': "Vėl atsidarome",
+            'web.both': "Abi parduotuvės",
+            'web.day': "Diena",
+            'web.shop': "Parduotuvė",
+            'web.time': "Laikas",
+            'web.today': "Šiandien",
+            'web.tomorrow': "Rytoj",
+            'web.other_date': "Kita data",
+            'web.other_time': "Kitas laikas",
+            'web.visible_soon': "Pirkėjai pamatys per porą minučių.",
+            'web.visible_from': "Svetainėje pasirodys nuo {date}",
+            'web.err_past': "Ši data jau praėjo.",
+            'web.warn_closure': "Parduotuvė tuo metu uždaryta, šis laikas nebus rodomas.",
+            'web.warn_holiday': "Tai šventė ({name}). Svetainė rodys, kad dirbate.",
+            'web.warn_sunday': "Tai sekmadienis. Tikrai dirbsite?",
+            'web.warn_exists': "Šiai dienai įrašas jau yra, jis bus pakeistas.",
+            'web.save_open': "Išsaugoti: dirbsime",
+            'web.confirm_day': "Ištrinti {date} laiką? Svetainė rodys įprastą.",
+            'web.confirm_closure': "Ištrinti uždarymą ({shop})? Svetainė vėl rodys įprastą darbo laiką.",
+            'web.back_to_usual': "vėl įprastas laikas",
+            'web.items_title': "Svetainei tinkamų prekių: {n}",
+            'web.items_hint': "Svetainė kasdien parodo 12 iš jų.",
+            'web.f_low': "Baigiasi (1–2 vnt.)",
+            'web.f_none': "Parduotuvėse nebėra",
+            'web.f_title': "Be pavadinimo svetainei",
+            'web.f_comp': "Be sudėties",
+            'web.hide': "Nerodyti",
+            'web.hidden': "Svetainėje neberodoma",
+            'web.enter_text': "Įrašykite tekstą",
+            'web.title_ph': "pvz., Midi suknelė",
+            'web.comp_ph': "pvz., 95% viskozė, 5% elastanas",
+            'web.all_good': "Čia viskas tvarkoje.",
+            'web.new_due': "Laikas įkelti naujienų",
+            'web.new_ok': "Naujienos",
+            'web.new_text': "Paskutinis ženkliukas „Naujiena“ dings {date}, jei nepažymėsite naujų prekių.",
+            'web.new_gone': "Paskutinis ženkliukas „Naujiena“ dingo {date}",
+            'web.notice': "Skelbimas svetainės viršuje",
+            'web.notice_live': "Dabar rodomas",
+            'web.notice_off': "Nerodomas",
+            'web.notice_hint': "Pats dingsta po pabaigos datos.",
+            'web.notice_text': "Tekstas (iki 120 ženklų)",
+            'web.notice_until': "Rodyti iki (imtinai)",
+            'web.notice_show': "Rodyti svetainėje",
+            'web.notice_update': "Atnaujinti",
+            'web.notice_remove': "Nuimti dabar",
+            'web.notice_saved': "Svetainėje pasirodys per porą minučių",
+            'web.notice_removed': "Nuimta",
+            'web.notice_missing': "Įrašykite tekstą ir būsimą pabaigos datą",
+            'web.phones': "Parduotuvių telefonai",
+            'web.phones_hint': "Tuščias laukas svetainėje nerodomas.",
+            'web.phone_bad': "Patikrinkite telefono numerį",
             'setpin.title': 'Mano PIN', 'setpin.hint': 'Jūsų asmeninis 4–6 skaitmenų PIN. Jį galėsite naudoti savo prisijungimui.',
             'setpin.new_label': 'Naujas PIN (4–6 skaitmenys)', 'setpin.save': 'Išsaugoti PIN', 'setpin.saved': 'PIN išsaugotas.', 'setpin.bad_format': 'PIN turi būti 4–6 skaitmenys.',
             'setpin.already_set': 'PIN jau nustatytas — įveskite naują, jei norite pakeisti.', 'setpin.not_set': 'PIN dar nenustatytas.',
@@ -3747,6 +3987,7 @@
         else if (view === 'dailysales') { renderDailySalesView(); }
         else if (view === 'dashboard') { renderDashboardView(); }
         else if (view === 'suppliers') { loadSuppliers(); }
+        else if (view === 'website') { webRender(); }
     }
 
     function toggleLanguage() {
@@ -4240,7 +4481,8 @@
         document.getElementById('navInventory').style.display = (PROFILE.role === 'admin' || PROFILE.role === 'manager') ? 'flex' : 'none';
         document.getElementById('navDashboard').style.display = (PROFILE.role === 'admin' || PROFILE.role === 'manager') ? 'flex' : 'none';
         document.getElementById('navSuppliers').style.display = (PROFILE.role === 'admin' || PROFILE.role === 'manager') ? 'flex' : 'none';
-        document.getElementById('navOverridePin').style.display = (PROFILE.role === 'admin' || PROFILE.role === 'manager') ? 'flex' : 'none';
+        document.getElementById('navOverridePin').style.display = PROFILE.role === 'manager' ? 'flex' : 'none'; // admins: inside Svetainė
+        document.getElementById('navWebsite').style.display = PROFILE.role === 'admin' ? 'flex' : 'none';
         document.getElementById('navCatalog').style.display = PROFILE.role === 'admin' ? 'flex' : 'none'; // admin only for now
         document.getElementById('markToSaleBtn').classList.toggle('hidden', !canMarkToSale());
         updateCachedLoginBanner();
@@ -4550,7 +4792,8 @@
         document.getElementById('navInventory').style.display = (PROFILE.role === 'admin' || PROFILE.role === 'manager') ? 'flex' : 'none';
         document.getElementById('navDashboard').style.display = (PROFILE.role === 'admin' || PROFILE.role === 'manager') ? 'flex' : 'none';
         document.getElementById('navSuppliers').style.display = (PROFILE.role === 'admin' || PROFILE.role === 'manager') ? 'flex' : 'none';
-        document.getElementById('navOverridePin').style.display = (PROFILE.role === 'admin' || PROFILE.role === 'manager') ? 'flex' : 'none';
+        document.getElementById('navOverridePin').style.display = PROFILE.role === 'manager' ? 'flex' : 'none'; // admins: inside Svetainė
+        document.getElementById('navWebsite').style.display = PROFILE.role === 'admin' ? 'flex' : 'none';
         document.getElementById('navCatalog').style.display = PROFILE.role === 'admin' ? 'flex' : 'none'; // admin only for now
         document.getElementById('markToSaleBtn').classList.toggle('hidden', !canMarkToSale());
         updateCachedLoginBanner();
@@ -17723,6 +17966,365 @@ ${qrBlock}${field(skuT.g, qrColX, skuT.y)}${field(colourT.g, qrColX, colourT.y)}
         document.addEventListener('keydown', e => { if (e.key === 'Escape' && (catOpenRow || catSizeCell)) catClosePreview(); });
     }
 
+    /* ============================================================
+       WEBSITE ADMIN (Svetainė) — admin only
+       ------------------------------------------------------------
+       Edits what slebute.lt shows: weekly hours, special days, longer
+       closures, phones, one notice line, and a check list of the products
+       ticked for the site. Tables: site_hours, site_special_days,
+       site_closures, site_settings (RLS: admins only). The website reads
+       them through rpc_get_site_settings and caches for a minute.
+       The preview repeats the site's own rules (slebute-site/index.html,
+       hoursOn/stateOf/comingUp): change both together.
+       ============================================================ */
+    const WEB_SHOPS = [['PASIL', 'Pašilaičiai'], ['SESK', 'Šeškinė']]; // same order as on the website
+    const WEB_DAYPARTS = [['I–V', 'weekday'], ['VI', 'sat'], ['VII', 'sun']];
+    const WEB_PRESETS = [[600, 900], [600, 960], [600, 1020]];
+    const WEB_MONTHS = ['sausio', 'vasario', 'kovo', 'balandžio', 'gegužės', 'birželio', 'liepos', 'rugpjūčio', 'rugsėjo', 'spalio', 'lapkričio', 'gruodžio'];
+    const WEB_DAY_ACC = ['sekmadienį', 'pirmadienį', 'antradienį', 'trečiadienį', 'ketvirtadienį', 'penktadienį', 'šeštadienį'];
+    const WEB_HOLIDAYS = { '01-01': 'Naujieji metai', '02-16': 'Valstybės atkūrimo diena', '03-11': 'Nepriklausomybės atkūrimo diena', '05-01': 'Tarptautinė darbo diena', '06-24': 'Joninės', '07-06': 'Valstybės diena', '08-15': 'Žolinė', '11-01': 'Visų šventųjų diena', '11-02': 'Vėlinės', '12-24': 'Kūčios', '12-25': 'Kalėdos', '12-26': 'Kalėdos' };
+    const WEB_LOW = 2; // "nearly gone": this many pieces or fewer in both shops together
+    let web = null;    // { tab, storeId:{code:id}, hours, draft, days, closures, set, ed, ce, items, filter, busy }
+
+    const webMin = s => s ? (+s.slice(0, 2)) * 60 + (+s.slice(3, 5)) : null;
+    const webClock = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+    const webRange = h => h ? webClock(h[0]) + '–' + webClock(h[1]) : 'Nedirbame';           // customer wording
+    const webRangeUi = h => h ? webRange(h) : t('web.closed');
+    const webAdd = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+    const webDow = iso => new Date(iso + 'T00:00:00Z').getUTCDay();
+    const webDateLt = iso => WEB_MONTHS[+iso.slice(5, 7) - 1] + ' ' + (+iso.slice(8)) + ' d.'; // customer wording
+    const webCap = s => s.charAt(0).toUpperCase() + s.slice(1);
+    const webDateUi = iso => currentLang === 'lt' ? webDateLt(iso) : new Date(iso + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+    const webDowUi = iso => new Date(iso + 'T00:00:00Z').toLocaleDateString(currentLocale(), { weekday: 'long', timeZone: 'UTC' });
+    const webShopName = c => c === 'ALL' ? t('web.both') : WEB_SHOPS.find(s => s[0] === c)[1];
+    const webCodes = c => c === 'ALL' ? WEB_SHOPS.map(s => s[0]) : [c];
+    const webSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+    function webEasterMonday(y) {
+        const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = b >> 2, e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3),
+            h = (19 * a + b - d - g + 15) % 30, i = c >> 2, k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), n = h + l - 7 * m + 114;
+        return webAdd(`${y}-${String(Math.floor(n / 31)).padStart(2, '0')}-${String(n % 31 + 1).padStart(2, '0')}`, 1);
+    }
+    const webHoliday = iso => WEB_HOLIDAYS[iso.slice(5)] || (iso === webEasterMonday(+iso.slice(0, 4)) ? 'Antroji Velykų diena' : '');
+    const webClosureOn = (code, iso) => web.closures.find(c => c.code === code && c.from <= iso && iso < c.reopen);
+    const webSpecial = (code, iso) => web.days.find(d => d.code === code && d.day === iso);
+    function webHoursOn(code, iso) {
+        if (webClosureOn(code, iso)) return null;
+        const s = webSpecial(code, iso);
+        if (s) return s.hours;
+        if (webHoliday(iso)) return null;
+        const w = webDow(iso);
+        return web.hours[code].week[w === 0 ? 2 : w === 6 ? 1 : 0];
+    }
+    function webStatus(code) {
+        const today = vilniusDate(), hm = new Date().toLocaleTimeString('sv-SE', { timeZone: 'Europe/Vilnius', hour: '2-digit', minute: '2-digit' }), now = webMin(hm);
+        const shut = webClosureOn(code, today);
+        if (shut) return ['Uždaryta iki ' + webDateLt(shut.reopen), false];
+        const h = webHoursOn(code, today);
+        if (h && now >= h[0] && now < h[1]) return ['Šiandien dirbame iki ' + webClock(h[1]), true];
+        if (h && now < h[0]) return ['Uždaryta. Kviečiame užsukti šiandien nuo ' + webClock(h[0]), false];
+        for (let i = 1; i <= 120; i++) {
+            const d = webAdd(today, i), x = webHoursOn(code, d);
+            if (x) return ['Uždaryta. Kviečiame užsukti ' + (i === 1 ? 'rytoj' : i < 8 ? WEB_DAY_ACC[webDow(d)] : webDateLt(d)) + ' nuo ' + webClock(x[0]), false];
+        }
+        return ['Uždaryta', false];
+    }
+
+    async function openWebsiteView() {
+        if (PROFILE?.role !== 'admin') return;
+        const keep = web ? { tab: web.tab, filter: web.filter } : { tab: 'hours', filter: 'low' };
+        web = null;
+        document.getElementById('webTabs').innerHTML = '';
+        document.getElementById('webSite').innerHTML = '';
+        document.getElementById('webBody').innerHTML = `<div class="empty-state"><i class="fas fa-spinner fa-spin"></i> ${t('web.loading')}</div>`;
+        const today = vilniusDate();
+        const [st, h, d, c, s] = await Promise.all([
+            sb.from('stores').select('id, code'),
+            sb.from('site_hours').select('*'),
+            sb.from('site_special_days').select('store_id, day, opens, closes').gte('day', today),
+            sb.from('site_closures').select('id, store_id, closed_from, reopens_on').gt('reopens_on', today),
+            sb.from('site_settings').select('*').eq('id', 1).maybeSingle()
+        ]);
+        const err = [st, h, d, c, s].find(r => r.error);
+        const codeOf = {}, storeId = {};
+        (st.data || []).forEach(x => { codeOf[x.id] = x.code; storeId[x.code] = x.id; });
+        const hours = {};
+        (h.data || []).forEach(r => { hours[codeOf[r.store_id]] = { phone: r.phone || '', week: WEB_DAYPARTS.map(p => r[p[1] + '_opens'] ? [webMin(r[p[1] + '_opens']), webMin(r[p[1] + '_closes'])] : null) }; });
+        if (err || !s.data || WEB_SHOPS.some(x => !hours[x[0]])) {
+            document.getElementById('webBody').innerHTML = `<div class="web-card"><p>${t('web.load_failed')}</p><p class="muted web-small">${escapeHtml(err ? err.error.message : '')}</p><button type="button" class="btn btn-primary" onclick="openWebsiteView()">${t('web.retry')}</button></div>`;
+            return;
+        }
+        web = { ...keep, storeId, hours, draft: JSON.parse(JSON.stringify(hours)), ed: null, ce: null, items: null, typed: {}, busy: false, set: s.data,
+            days: d.data.map(r => ({ code: codeOf[r.store_id], day: r.day, hours: r.opens ? [webMin(r.opens), webMin(r.closes)] : null })),
+            closures: c.data.map(r => ({ id: r.id, code: codeOf[r.store_id], from: r.closed_from, reopen: r.reopens_on })) };
+        webRender();
+        if (web.tab === 'products') webLoadItems();
+    }
+
+    // Runs one save: blocks double taps, keeps the form as it was on failure.
+    // fn returns supabase results; `after` updates the screen's own copy on success.
+    async function webSave(fn, after, msg) {
+        if (!web || web.busy) return false;
+        if (!isOnline) { toast(t('web.offline'), 'warn'); return false; }
+        web.busy = true; webRender();
+        let error = null;
+        try { const r = await fn(); error = r && r.error; } catch (e) { error = e; }
+        if (!web) return false;
+        web.busy = false;
+        if (error) { console.error(error); webRender(); toast(t('web.save_failed') + ' ' + (error.message || ''), 'error'); return false; }
+        after(); webRender();
+        toast(msg || t('web.saved'), 'success');
+        return true;
+    }
+    // Google hours are changed by hand; the reminder is shared by both admins.
+    async function webRemindGoogle(text) {
+        const all = [web.set.google_todo, text].filter(Boolean).join('; ').slice(-300);
+        const { error } = await sb.from('site_settings').update({ google_todo: all }).eq('id', 1);
+        if (!error && web) { web.set.google_todo = all; webRender(); }
+    }
+    function webGoogleDone() { webSave(() => sb.from('site_settings').update({ google_todo: null }).eq('id', 1), () => { web.set.google_todo = null; }); }
+
+    const webChip = (call, label, on) => `<button type="button" class="web-chip" aria-pressed="${!!on}" onclick="${call}">${label}</button>`;
+    const webBtn = (call, icon, label, off, ghost) => `<button type="button" class="btn ${ghost ? 'btn-ghost' : 'btn-primary'}" onclick="${call}"${off || web.busy ? ' disabled' : ''}><i class="fas ${icon}"></i> ${label}</button>`;
+    function webTimes(sel, from) {
+        let o = ''; const list = [];
+        for (let m = from; m <= (from === 360 ? 1380 : 1410); m += 30) list.push(m); // closing can be one step later than opening
+        if (sel != null && !list.includes(sel)) { list.push(sel); list.sort((a, b) => a - b); }
+        list.forEach(m => { o += `<option value="${m}"${m === sel ? ' selected' : ''}>${webClock(m)}</option>`; });
+        return o;
+    }
+
+    function webRender() {
+        if (!web) return;
+        const scroller = document.querySelector('#view-website .web-scroll'), top = scroller.scrollTop;
+        document.getElementById('webTabs').innerHTML = [['hours', 'web.tab_hours'], ['products', 'web.tab_products'], ['notice', 'web.tab_notice']].map(x => webChip(`webTab('${x[0]}')`, t(x[1]), web.tab === x[0])).join('');
+        document.getElementById('webBody').innerHTML = (isOnline ? '' : `<div class="web-msg">${t('web.offline')}</div>`) + { hours: webHoursHtml, products: webProductsHtml, notice: webNoticeHtml }[web.tab]();
+        document.getElementById('webSite').innerHTML = webSiteHtml();
+        scroller.scrollTop = top;
+    }
+    function webTab(tab) { web.tab = tab; webRender(); if (tab === 'products' && !web.items) webLoadItems(); }
+
+    /* ---------- Hours tab ---------- */
+    function webHoursHtml() {
+        const g = web.set.google_todo, changed = WEB_SHOPS.some(s => !webSame(web.draft[s[0]].week, web.hours[s[0]].week)), c = web.ce;
+        return (g ? `<section class="web-card note"><h2>${t('web.google_title')}</h2><p style="margin:8px 0 12px;">${t('web.google_text')} <b>${escapeHtml(g)}</b></p><div class="web-act"><a class="btn btn-ghost" href="https://business.google.com/locations" target="_blank" rel="noopener">${t('web.google_open')}</a>${webBtn('webGoogleDone()', 'fa-check', t('web.google_done'))}</div></section>` : '')
+        + `<section class="web-card"><div class="web-head"><h2>${t('web.upcoming')}</h2>${web.ed ? '' : webBtn('webEdit()', 'fa-plus', t('web.special_day'))}</div>${webEditorHtml()}${webUpcomingHtml()}</section>
+        <section class="web-card"><h2>${t('web.weekly')}</h2><p class="muted web-small">${t('web.weekly_hint')}</p><div class="web-wk">${WEB_SHOPS.map(([code, name]) => `<div><h3>${name}</h3>${WEB_DAYPARTS.map((p, i) => { const h = web.draft[code].week[i]; return `<div class="r"><span>${p[0]}</span><select class="form-input"${h ? '' : ' style="grid-column:2/-1;"'} aria-label="${name} ${p[0]} ${t('web.from')}" onchange="webWeek('${code}',${i},0,this.value)"><option value="">${t('web.closed')}</option>${webTimes(h ? h[0] : null, 360)}</select>${h ? `<span>–</span><select class="form-input" aria-label="${name} ${p[0]} ${t('web.to')}" onchange="webWeek('${code}',${i},1,this.value)">${webTimes(h[1], h[0] + 30)}</select>` : ''}</div>`; }).join('')}</div>`).join('')}</div>
+        ${changed ? `<div class="web-act" style="margin-top:16px;">${webBtn('webSaveWeek()', 'fa-check', t('web.save'))}${webBtn('webResetWeek()', 'fa-rotate-left', t('web.cancel'), false, true)}</div>` : ''}</section>
+        <section class="web-card"><div class="web-head" style="margin:0;"><div><h2>${t('web.closure')}</h2><p class="muted web-small" style="margin-bottom:0;">${t('web.closure_hint')}</p></div>${c ? '' : webBtn('webClosureNew()', 'fa-plus', t('web.closure_add'), false, true)}</div>
+        ${c ? `<div class="web-ed" style="margin-top:14px;"><div class="web-chips">${WEB_SHOPS.map(s => webChip(`webCe('code','${s[0]}')`, s[1], c.code === s[0])).join('')}${webChip("webCe('code','ALL')", t('web.both'), c.code === 'ALL')}</div>
+        <div class="web-chips"><div><label for="webCf">${t('web.closed_from')}</label><input type="date" class="form-input" id="webCf" min="${vilniusDate()}" value="${c.from}" onchange="webCe('from',this.value)"></div><div><label for="webCr">${t('web.reopens')}</label><input type="date" class="form-input" id="webCr" min="${c.from ? webAdd(c.from, 1) : ''}" value="${c.reopen}" onchange="webCe('reopen',this.value)"></div></div>
+        <div class="web-act">${webBtn('webSaveClosure()', 'fa-check', t('web.save'), !(c.from && c.reopen > c.from && c.from >= vilniusDate()))}${webBtn('webCeCancel()', 'fa-xmark', t('web.cancel'), false, true)}</div></div>` : ''}</section>`;
+    }
+    function webWeek(code, i, end, v) {
+        const w = web.draft[code].week, h = w[i];
+        if (!end) w[i] = v === '' ? null : [+v, h && h[1] > +v ? h[1] : Math.min(+v + 300, 1410)];
+        else h[1] = +v;
+        webRender();
+    }
+    function webResetWeek() { WEB_SHOPS.forEach(s => { web.draft[s[0]].week = JSON.parse(JSON.stringify(web.hours[s[0]].week)); }); webRender(); }
+    async function webSaveWeek() {
+        const changed = WEB_SHOPS.map(s => s[0]).filter(c => !webSame(web.draft[c].week, web.hours[c].week));
+        const next = {}; changed.forEach(c => { next[c] = JSON.parse(JSON.stringify(web.draft[c].week)); });
+        const ok = await webSave(async () => {
+            for (const c of changed) {
+                const row = {};
+                WEB_DAYPARTS.forEach((p, i) => { row[p[1] + '_opens'] = next[c][i] ? webClock(next[c][i][0]) : null; row[p[1] + '_closes'] = next[c][i] ? webClock(next[c][i][1]) : null; });
+                const r = await sb.from('site_hours').update(row).eq('store_id', web.storeId[c]);
+                if (r.error) return r;
+                web.hours[c].week = next[c];
+            }
+        }, () => {});
+        if (ok) webRemindGoogle(changed.map(c => webShopName(c) + ' ' + WEB_DAYPARTS.map((p, i) => p[0] + ' ' + webRangeUi(next[c][i])).join(', ')).join('; '));
+    }
+
+    /* Special day editor */
+    function webEdit(day) {
+        const today = vilniusDate();
+        web.ed = { day: day || '', code: 'ALL', hours: undefined, other: !!day && day > webAdd(today, 1), custom: false };
+        const rows = day ? web.days.filter(d => d.day === day) : [];
+        if (rows.length && rows.every(r => webSame(r.hours, rows[0].hours))) {
+            web.ed.hours = rows[0].hours && [...rows[0].hours];
+            web.ed.custom = !!rows[0].hours && !WEB_PRESETS.some(p => webSame(p, rows[0].hours));
+            if (rows.length === 1) web.ed.code = rows[0].code;
+        }
+        webRender();
+        document.querySelector('#webBody .web-ed')?.scrollIntoView({ block: 'nearest' });
+    }
+    function webEd(k, v) {
+        const e = web.ed;
+        if (k === 'day') { e.day = v; e.other = false; }
+        else if (k === 'other') { e.other = true; e.day = ''; }
+        else if (k === 'date') e.day = v;
+        else if (k === 'code') e.code = v;
+        else if (k === 'preset') { e.hours = [...WEB_PRESETS[v]]; e.custom = false; }
+        else if (k === 'closed') { e.hours = null; e.custom = false; }
+        else if (k === 'custom') { e.hours = e.hours || [600, 960]; e.custom = true; }
+        else if (k === 'from') e.hours = [+v, Math.max(e.hours[1], +v + 30)];
+        else if (k === 'to') e.hours = [e.hours[0], +v];
+        webRender();
+    }
+    function webEdCancel() { web.ed = null; webRender(); }
+    function webEditorHtml() {
+        const e = web.ed; if (!e) return '';
+        const today = vilniusDate(), tom = webAdd(today, 1), codes = webCodes(e.code), hol = e.day && webHoliday(e.day);
+        const past = e.day && e.day < today, ready = !!e.day && !past && e.hours !== undefined;
+        let warn = '';
+        if (e.day && !past) {
+            if (codes.some(c => webClosureOn(c, e.day))) warn = t('web.warn_closure');
+            else if (hol && e.hours) warn = tillFmt('web.warn_holiday', { name: hol });
+            else if (webDow(e.day) === 0 && e.hours) warn = t('web.warn_sunday');
+            else if (codes.some(c => webSpecial(c, e.day))) warn = t('web.warn_exists');
+        }
+        return `<div class="web-ed">
+        <div><div class="lbl">${t('web.day')}</div><div class="web-chips">${webChip(`webEd('day','${today}')`, t('web.today'), !e.other && e.day === today)}${webChip(`webEd('day','${tom}')`, t('web.tomorrow'), !e.other && e.day === tom)}${webChip("webEd('other')", t('web.other_date'), e.other)}${e.other ? `<input type="date" class="form-input" aria-label="${t('web.day')}" min="${today}" value="${e.day}" onchange="webEd('date',this.value)">` : ''}</div></div>
+        <div><div class="lbl">${t('web.shop')}</div><div class="web-chips">${webChip("webEd('code','ALL')", t('web.both'), e.code === 'ALL')}${WEB_SHOPS.map(s => webChip(`webEd('code','${s[0]}')`, s[1], e.code === s[0])).join('')}</div></div>
+        <div><div class="lbl">${t('web.time')}</div><div class="web-chips">${WEB_PRESETS.map((p, i) => webChip(`webEd('preset',${i})`, p[0] / 60 + '–' + p[1] / 60, !e.custom && webSame(e.hours, p))).join('')}${webChip("webEd('closed')", t('web.closed'), e.hours === null)}${webChip("webEd('custom')", t('web.other_time'), e.custom)}</div>
+        ${e.custom ? `<div class="web-chips" style="margin-top:8px;"><select class="form-input" aria-label="${t('web.from')}" onchange="webEd('from',this.value)">${webTimes(e.hours[0], 360)}</select>–<select class="form-input" aria-label="${t('web.to')}" onchange="webEd('to',this.value)">${webTimes(e.hours[1], e.hours[0] + 30)}</select></div>` : ''}</div>
+        ${ready ? `<div class="web-pv">${codes.map(c => `<div>${webShopName(c)}: <s>${webRangeUi(webHoursOn(c, e.day))}</s> → <b>${webRangeUi(e.hours)}</b></div>`).join('')}<div class="muted">${webCap(webDateUi(e.day))}, ${webDowUi(e.day)}. ${webAdd(e.day, -7) <= today ? t('web.visible_soon') : tillFmt('web.visible_from', { date: webDateUi(webAdd(e.day, -7)) })}</div></div>` : ''}
+        ${past ? `<div class="web-msg bad">${t('web.err_past')}</div>` : warn ? `<div class="web-msg">${escapeHtml(warn)}</div>` : ''}
+        <div class="web-act">${webBtn('webSaveDay()', 'fa-check', hol && e.hours ? t('web.save_open') : t('web.save'), !ready)}${webBtn('webEdCancel()', 'fa-xmark', t('web.cancel'), false, true)}</div></div>`;
+    }
+    async function webSaveDay() {
+        const e = { ...web.ed }, codes = webCodes(e.code);
+        if (!e.day || e.day < vilniusDate() || e.hours === undefined) return;
+        const rows = codes.map(c => ({ store_id: web.storeId[c], day: e.day, opens: e.hours ? webClock(e.hours[0]) : null, closes: e.hours ? webClock(e.hours[1]) : null }));
+        const ok = await webSave(() => sb.from('site_special_days').upsert(rows, { onConflict: 'store_id,day' }), () => {
+            web.days = web.days.filter(d => !(d.day === e.day && codes.includes(d.code))).concat(codes.map(c => ({ code: c, day: e.day, hours: e.hours })));
+            web.ed = null;
+        });
+        if (ok) webRemindGoogle(webCap(webDateUi(e.day)) + ', ' + webShopName(e.code) + ', ' + webRangeUi(e.hours));
+    }
+    async function webDeleteDay(day) {
+        if (web.busy || !confirm(tillFmt('web.confirm_day', { date: webDateUi(day) }))) return;
+        const ok = await webSave(() => sb.from('site_special_days').delete().eq('day', day), () => { web.days = web.days.filter(d => d.day !== day); }, t('web.deleted'));
+        if (ok) webRemindGoogle(webCap(webDateUi(day)) + ': ' + t('web.back_to_usual'));
+    }
+    function webUpcomingHtml() {
+        const today = vilniusDate(), rows = [];
+        web.closures.forEach(c => rows.push([c.from < today ? today : c.from, `<div class="txt"><b>${t('web.closed_until')} ${webDateUi(c.reopen)}</b><span class="muted">${webShopName(c.code)}, ${t('web.from')} ${webDateUi(c.from)}</span></div><span class="web-tag bad">${t('web.closure_tag')}</span><button type="button" class="web-ico" title="${t('web.delete')}" aria-label="${t('web.delete')}" onclick="webDeleteClosure(${c.id})"><i class="fas fa-trash"></i></button>`]));
+        [...new Set(web.days.map(d => d.day))].forEach(day => {
+            const list = WEB_SHOPS.map(s => webSpecial(s[0], day)).filter(Boolean);
+            const text = list.length === 2 && webSame(list[0].hours, list[1].hours) ? t('web.both') + ': ' + webRangeUi(list[0].hours) : list.map(d => webShopName(d.code) + ': ' + webRangeUi(d.hours)).join(' · ');
+            rows.push([day, `<div class="txt"><b>${webCap(webDateUi(day))}, ${webDowUi(day)}</b><span class="muted">${text}</span></div><span class="web-tag ok">${t('web.special_tag')}</span><button type="button" class="web-ico" title="${t('web.edit')}" aria-label="${t('web.edit')}" onclick="webEdit('${day}')"><i class="fas fa-pen"></i></button><button type="button" class="web-ico" title="${t('web.delete')}" aria-label="${t('web.delete')}" onclick="webDeleteDay('${day}')"><i class="fas fa-trash"></i></button>`]);
+        });
+        for (let i = 0, n = 0; i < 200 && n < 4; i++) {
+            const d = webAdd(today, i), name = webHoliday(d);
+            if (!name || web.days.some(x => x.day === d)) continue;
+            n++;
+            rows.push([d, `<div class="txt"><b>${webCap(webDateUi(d))}, ${webDowUi(d)}</b><span class="muted">${name}: ${t('web.closed').toLowerCase()}</span></div><span class="web-tag">${t('web.auto_tag')}</span><button type="button" class="btn btn-ghost" onclick="webEdit('${d}')">${t('web.edit')}</button>`]);
+        }
+        return rows.sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0).map(r => `<div class="web-row">${r[1]}</div>`).join('');
+    }
+
+    /* Longer closures */
+    function webClosureNew() { const d = vilniusDate(); web.ce = { code: 'SESK', from: d, reopen: webAdd(d, 7) }; webRender(); }
+    function webCe(k, v) { web.ce[k] = v; if (k === 'from' && v && web.ce.reopen <= v) web.ce.reopen = webAdd(v, 1); webRender(); }
+    function webCeCancel() { web.ce = null; webRender(); }
+    async function webSaveClosure() {
+        const c = { ...web.ce }, codes = webCodes(c.code); let made = [];
+        const ok = await webSave(async () => {
+            const r = await sb.from('site_closures').insert(codes.map(x => ({ store_id: web.storeId[x], closed_from: c.from, reopens_on: c.reopen }))).select('id, store_id');
+            made = r.data || []; return r;
+        }, () => { made.forEach(m => web.closures.push({ id: m.id, code: codes.find(x => web.storeId[x] === m.store_id), from: c.from, reopen: c.reopen })); web.ce = null; });
+        if (ok) webRemindGoogle(webShopName(c.code) + ' ' + t('web.closed').toLowerCase() + ' ' + webDateUi(c.from) + ' – ' + webDateUi(webAdd(c.reopen, -1)));
+    }
+    async function webDeleteClosure(id) {
+        const c = web.closures.find(x => x.id === id);
+        if (!c || web.busy || !confirm(tillFmt('web.confirm_closure', { shop: webShopName(c.code) }))) return;
+        const ok = await webSave(() => sb.from('site_closures').delete().eq('id', id), () => { web.closures = web.closures.filter(x => x.id !== id); }, t('web.deleted'));
+        if (ok) webRemindGoogle(webShopName(c.code) + ': ' + t('web.back_to_usual'));
+    }
+
+    /* ---------- Products tab ---------- */
+    async function webLoadItems() {
+        const mine = web;
+        const { data, error } = await sb.from('featured_products')
+            .select('product_id, web_title, first_featured_at, products ( name, base_barcode, composition, image_url, is_active, product_colors ( product_variants ( is_active, is_clearance, inventory ( quantity, location_id ) ) ) )')
+            .eq('is_active', true);
+        if (web !== mine) return; // the screen was reopened meanwhile
+        const real = Object.fromEntries(WEB_SHOPS.map(s => [web.storeId[s[0]], s[0]]));
+        web.itemsError = error ? error.message : '';
+        web.items = error ? null : data.filter(r => r.products?.is_active).map(r => {
+            const by = {}; // same rule as the site's feed: active, not clearance, on a real shop's floor
+            (r.products.product_colors || []).forEach(c => (c.product_variants || []).forEach(v => { if (v.is_active && !v.is_clearance) (v.inventory || []).forEach(i => { if (real[i.location_id] && i.quantity > 0) by[real[i.location_id]] = (by[real[i.location_id]] || 0) + i.quantity; }); }));
+            return { id: r.product_id, name: r.products.name, code: r.products.base_barcode, title: (r.web_title || '').trim(), comp: (r.products.composition || '').trim(), img: r.products.image_url, first: r.first_featured_at, by, qty: Object.values(by).reduce((a, b) => a + b, 0) };
+        }).sort((a, b) => a.qty - b.qty || a.name.localeCompare(b.name, 'lt'));
+        webRender();
+    }
+    const WEB_FILTERS = { low: i => i.qty > 0 && i.qty <= WEB_LOW, none: i => i.qty === 0, title: i => !i.title, comp: i => !i.comp };
+    function webFilter(f) { web.filter = f; webRender(); }
+    function webProductsHtml() {
+        if (web.itemsError) return `<section class="web-card"><p>${t('web.load_failed')}</p><p class="muted web-small">${escapeHtml(web.itemsError)}</p>${webBtn('webLoadItems()', 'fa-rotate', t('web.retry'))}</section>`;
+        if (!web.items) return `<section class="web-card"><i class="fas fa-spinner fa-spin"></i> ${t('web.loading')}</section>`;
+        const f = web.filter, list = web.items.filter(WEB_FILTERS[f]);
+        const newest = web.items.map(i => i.first).filter(Boolean).sort().pop();
+        const badgeEnd = newest && webAdd(vilniusDate(new Date(newest)), 14), today = vilniusDate();
+        return `<section class="web-card"><h2>${tillFmt('web.items_title', { n: web.items.filter(i => i.qty > 0).length })}</h2><p class="muted web-small">${t('web.items_hint')}</p>
+        <div class="web-figs">${Object.keys(WEB_FILTERS).map(k => `<button type="button" class="web-fig" aria-pressed="${f === k}" onclick="webFilter('${k}')"><strong>${web.items.filter(WEB_FILTERS[k]).length}</strong>${t('web.f_' + k)}</button>`).join('')}</div>
+        ${list.map(i => `<div class="web-row">${i.img ? `<img src="${escapeHtml(i.img).replace(/"/g, '&quot;')}" alt="" loading="lazy">` : '<span class="web-noimg"></span>'}<div class="txt"><b>${escapeHtml(i.title || i.name)}</b><span class="muted">${escapeHtml(i.code || '')}${i.code ? ' · ' : ''}${WEB_SHOPS.map(s => s[1] + ' ' + (i.by[s[0]] || 0)).join(', ')}</span></div>${f === 'title' || f === 'comp'
+            ? `<input type="text" class="form-input" id="webIn${i.id}" maxlength="${f === 'title' ? 80 : 200}" aria-label="${t('web.f_' + f)}" placeholder="${t(f === 'title' ? 'web.title_ph' : 'web.comp_ph')}" value="${escapeHtml(web.typed[f + i.id] || '').replace(/"/g, '&quot;')}" oninput="web.typed['${f}${i.id}']=this.value">${webBtn(`webSaveItem(${i.id})`, 'fa-check', t('web.save'))}`
+            : webBtn(`webHideItem(${i.id})`, 'fa-eye-slash', t('web.hide'), false, true)}</div>`).join('') || `<p class="muted">${t('web.all_good')}</p>`}</section>
+        ${badgeEnd ? `<section class="web-card${badgeEnd <= webAdd(today, 7) ? ' note' : ''}"><h2>${t(badgeEnd <= webAdd(today, 7) ? 'web.new_due' : 'web.new_ok')}</h2><p style="margin-top:8px;">${tillFmt(badgeEnd < today ? 'web.new_gone' : 'web.new_text', { date: webDateUi(badgeEnd) })}</p></section>` : ''}`;
+    }
+    async function webHideItem(id) {
+        await webSave(() => sb.rpc('rpc_toggle_featured_product', { p_product_id: id, p_featured: false }), () => {
+            web.items = web.items.filter(i => i.id !== id);
+            const p = products.find(x => x.id === id); if (p) p.isFeaturedOnline = false;
+        }, t('web.hidden'));
+    }
+    async function webSaveItem(id) {
+        const field = web.filter === 'title' ? 'title' : 'comp', value = (web.typed[field + id] || '').trim();
+        if (!value) { toast(t('web.enter_text'), 'warn'); return; }
+        await webSave(() => field === 'title' ? sb.from('featured_products').update({ web_title: value }).eq('product_id', id) : sb.from('products').update({ composition: value }).eq('id', id), () => {
+            web.items.find(i => i.id === id)[field] = value;
+            const p = products.find(x => x.id === id); if (p) { if (field === 'title') p.featuredWebTitle = value; else p.composition = value; }
+        });
+    }
+
+    /* ---------- Notice and phones tab ---------- */
+    function webNoticeHtml() {
+        const s = web.set, today = vilniusDate(), live = s.notice_on && s.notice_until >= today, d = web.nd || { text: s.notice_text || '', until: s.notice_until && s.notice_until >= today ? s.notice_until : webAdd(today, 7) };
+        web.nd = d;
+        return `<section class="web-card"><div class="web-head"><h2>${t('web.notice')}</h2><span class="web-tag${live ? ' ok' : ''}">${live ? t('web.notice_live') : t('web.notice_off')}</span></div><p class="muted web-small">${t('web.notice_hint')}</p>
+        <label for="webNt">${t('web.notice_text')}</label><textarea class="form-input" id="webNt" rows="3" maxlength="120" oninput="web.nd.text=this.value">${escapeHtml(d.text)}</textarea>
+        <div style="margin:12px 0;"><label for="webNu">${t('web.notice_until')}</label><input type="date" class="form-input" id="webNu" style="width:auto;" min="${today}" value="${d.until}" onchange="web.nd.until=this.value"></div>
+        <div class="web-act">${webBtn('webSaveNotice(true)', 'fa-check', t(live ? 'web.notice_update' : 'web.notice_show'))}${live ? webBtn('webSaveNotice(false)', 'fa-eye-slash', t('web.notice_remove'), false, true) : ''}</div></section>
+        <section class="web-card"><h2>${t('web.phones')}</h2><p class="muted web-small">${t('web.phones_hint')}</p><div class="web-wk">${WEB_SHOPS.map(([c, n]) => `<div><label for="webPh${c}">${n}</label><input type="tel" class="form-input" style="width:100%;" id="webPh${c}" maxlength="20" placeholder="+370 …" value="${escapeHtml(web.draft[c].phone).replace(/"/g, '&quot;')}" oninput="web.draft['${c}'].phone=this.value"></div>`).join('')}</div><div class="web-act" style="margin-top:14px;">${webBtn('webSavePhones()', 'fa-check', t('web.save'))}</div></section>`;
+    }
+    async function webSaveNotice(on) {
+        const text = web.nd.text.trim().replace(/\s+/g, ' '), until = web.nd.until;
+        if (on && (!text || !until || until < vilniusDate())) { toast(t('web.notice_missing'), 'warn'); return; }
+        const row = on ? { notice_on: true, notice_text: text, notice_until: until } : { notice_on: false };
+        await webSave(() => sb.from('site_settings').update(row).eq('id', 1), () => { Object.assign(web.set, row); }, t(on ? 'web.notice_saved' : 'web.notice_removed'));
+    }
+    async function webSavePhones() {
+        const next = Object.fromEntries(WEB_SHOPS.map(s => [s[0], web.draft[s[0]].phone.trim()]));
+        if (Object.values(next).some(p => p && !/^\+?[0-9 ()-]{5,20}$/.test(p))) { toast(t('web.phone_bad'), 'warn'); return; }
+        await webSave(async () => {
+            for (const c of Object.keys(next)) {
+                if (next[c] === web.hours[c].phone) continue;
+                const r = await sb.from('site_hours').update({ phone: next[c] || null }).eq('store_id', web.storeId[c]);
+                if (r.error) return r;
+                web.hours[c].phone = next[c];
+            }
+        }, () => {});
+    }
+
+    /* ---------- Preview: always in Lithuanian, as customers see it ---------- */
+    function webSiteHtml() {
+        const today = vilniusDate(), s = web.set, w = webDow(today);
+        return (s.notice_on && s.notice_until >= today ? `<div class="bar">${escapeHtml(s.notice_text)}</div>` : '') + '<div class="in">' + WEB_SHOPS.map(([code, name]) => {
+            const [text, open] = webStatus(code), shut = webClosureOn(code, today), sp = webSpecial(code, today), part = sp ? -1 : w === 0 ? 2 : w === 6 ? 1 : 0, rows = WEB_DAYPARTS.map((p, i) => [p[0], webRange(web.hours[code].week[i]), i === part]);
+            for (let i = 0; i <= 7; i++) {
+                const d = webAdd(today, i);
+                web.closures.forEach(c => { if (i > 0 && c.code === code && c.from === d) rows.push(['Nuo ' + webDateLt(d), 'Uždaryta iki ' + webDateLt(c.reopen), false]); });
+                const x = webSpecial(code, d); if (x && !webClosureOn(code, d)) rows.push([webCap(webDateLt(d)), webRange(x.hours), i === 0]);
+            }
+            return `<div><h3>${name}</h3><span class="web-pill${open ? ' on' : ''}">${text}</span>${web.hours[code].phone ? `<p style="margin:0 0 8px;font-weight:600;">Tel. ${escapeHtml(web.hours[code].phone)}</p>` : ''}${shut ? '' : `<dl>${rows.map(r => `<dt${r[2] ? ' class="td"' : ''}>${r[0]}</dt><dd${r[2] ? ' class="td"' : ''}>${r[1]}</dd>`).join('')}</dl>`}</div>`;
+        }).join('') + '</div>';
+    }
+
     function switchView(view) {
         // Leaving Manage Catalog: edits on the open style save themselves first.
         if (view !== 'inventory' && document.getElementById('view-inventory').classList.contains('active')) {
@@ -17758,6 +18360,7 @@ ${qrBlock}${field(skuT.g, qrColX, skuT.y)}${field(colourT.g, qrColX, colourT.y)}
         if (view !== 'catalog') catClosePreview();
         if (view === 'pos') { focusPosEntryPoint(); loadInventory(); }
         else if (view === 'storage') { openStorageTab(); }
+        else if (view === 'website') { openWebsiteView(); }
         else if (view === 'catalog') { openCatalogView(); }
         else if (view === 'inventory') {
             // Same "an automatic refresh must not leave a stale search term
