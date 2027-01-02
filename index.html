@@ -5656,13 +5656,17 @@
     }
 
     function applyPosFilters(items, keepOutOfStock) {
-        if (items === products) items = sortBySales(items);
+        // Decide this BEFORE sorting: sortBySales() returns a new array, so
+        // comparing afterwards made every category tap look like a search
+        // and reset the chip to "All".
+        const browsing = items === products;
+        if (browsing) items = sortBySales(items);
         // A typed search or scan result always looks across ALL categories.
         // A category chip left selected from earlier used to silently narrow
         // the search too, so in-stock codes came back "nothing found" (23 Nov:
         // every zero-result code search had a chip still set). Searching now
         // drops the chip back to "All" so the bar matches what's shown.
-        if (items !== products && activeCategory !== null) {
+        if (!browsing && activeCategory !== null) {
             activeCategory = null;
             renderCategoryFilterBar();
         }
